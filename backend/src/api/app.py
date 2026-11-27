@@ -223,16 +223,17 @@ def is_biomedical(pipeline: SafeMedPipeline, query: str) -> bool:
     generator = pipeline.generator
     if generator.client is None:
         return True
-    prompt = ("Is the following question about biomedicine, medicine, health, healthcare, pharmacology, "
-              "or the life sciences? Reply with exactly one word: yes or no.\n\nQuestion: " + query)
+    prompt = ("Classify the TOPIC of the following question. Do not answer it. Reply with exactly one word: "
+              "MEDICAL if it is about biomedicine, medicine, health, healthcare, pharmacology or the life "
+              "sciences, otherwise OTHER.\n\nQuestion: " + query)
     try:
-        reply = chat_completion(generator.client, model=generator.model, temperature=0.0, max_tokens=2,
+        reply = chat_completion(generator.client, model=generator.model, temperature=0.0, max_tokens=5,
                                 messages=[{"role": "user", "content": prompt}])
         answer = (reply.choices[0].message.content or "").strip().lower()
     except Exception as exc:
         print(f"[API] Domain check skipped: {exc}")
         return True
-    _domain_cache[key] = not answer.startswith("no")
+    _domain_cache[key] = not answer.startswith("other")
     return _domain_cache[key]
 
 
