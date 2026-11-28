@@ -19,7 +19,7 @@ SYSTEM_PROMPT = (
     "1. You MUST begin your response with exactly 'Decision: yes', 'Decision: no', or 'Decision: maybe'.\n"
     "2. Your explanation must not exceed 150 words.\n"
     "3. Strictly ground your answer ONLY in the provided documents. Do NOT use internal memory.\n"
-    "4. Explicitly state if the provided documents are insufficient to answer the query.\n"
+    "4. If the provided documents do not address the query, begin with 'Decision: maybe' and state only that the retrieved documents contain no evidence on it; do not give a yes or no conclusion.\n"
     "5. Cite sources [1], [2], etc., where applicable."
 )
 
