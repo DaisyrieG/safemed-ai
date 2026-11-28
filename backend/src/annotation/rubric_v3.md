@@ -17,7 +17,11 @@ outcome, in the same direction (yes or no).
 - Yes → **GD**. Stop.
 
 **Step 2. Is the document about the same topic as the question?**
-It is about the question's main condition, **or** its main exposure/intervention, **or** its main outcome.
+It studies the question's main condition, **or** its main exposure/intervention, **or** its main outcome, as a
+named disease, drug, procedure, test or measured outcome. Another type or subtype of the same disease counts
+(e.g. type 2 diabetes for a type 1 diabetes question).
+- Sharing only a general concept, organ, body system, field or mechanism (e.g. "oxidative stress", "DNA repair",
+  "inflammation", "the retina") is **not** enough → go to Step 3.
 - Yes → **HD** (related, but does not give the answer, or gives a different or opposite answer). Stop.
 
 **Step 3. Otherwise → MD** (unrelated: shares none of the condition, exposure/intervention or outcome).
@@ -29,9 +33,9 @@ missing for HD; "different topic" for MD).
 | The document... | Label |
 |---|---|
 | reports the reference finding (you can quote it) | GD |
-| is on the same condition, exposure or outcome, but doesn't report the reference finding | HD |
+| studies the same named disease, drug, procedure, test or outcome, but doesn't report the reference finding | HD |
 | reports the opposite finding | HD |
-| shares none of the condition, exposure or outcome | MD |
+| shares none of them, or only a general concept, organ, field or mechanism | MD |
 
 ## Boundary rules
 - A procedure or test (e.g. colonoscopy, biopsy) counts as an intervention or exposure.
@@ -39,6 +43,13 @@ missing for HD; "different topic" for MD).
   unless Step 1 applies).
 - A different population (e.g. children instead of adults) does not change Step 2: same condition, exposure or
   outcome → HD, unless the document states the reference finding (Step 1).
+
+## Worked examples
+- **HD, same condition.** Question: is alpha-toxin produced by skin-colonizing Staphylococcus aureus in atopic dermatitis? Document: anti-SEB antibodies in atopic dermatitis with S. aureus. Same condition and organism, but no alpha-toxin finding → HD.
+- **HD, another type of the same disease.** Question: does type 1 diabetes enhance gingival leukocyte margination? Document: neutrophil-to-lymphocyte ratio and carotid thickness in type 2 diabetes. Same disease (diabetes), different finding → HD.
+- **HD, not GD (near miss).** Question: do serum hK2 levels predict prostate cancer in men with raised PSA? Document: hK2 protein and hK2 gene variants and prostate cancer risk. Same exposure and outcome, but no sentence shows hK2 alone predicts cancer (the reported odds ratio is for hK2 combined with a gene variant) → HD.
+- **MD, same organ only.** Question: is hs-CRP useful to diagnose and stage endometriosis? Document: midluteal endometrial biopsy and luteal function in healthy women. Same organ, but no endometriosis, no hs-CRP → MD.
+- **MD, general idea only.** Question: does ursolic acid cause cell-cycle arrest in gallbladder carcinoma cells? Document: NSAIDs and ursodeoxycholic acid in an intestinal tumor model. Shares only "tumor prevention" → MD.
 
 ## What the rater does not see
 The retriever rank and the pipeline condition.
