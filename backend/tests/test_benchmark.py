@@ -144,14 +144,14 @@ def test_newcombe_ci_matches_fagerland_2014_example():
     assert round(lo, 3) == 0.026 and round(hi, 3) == 0.507
 
 
-def test_test_split_is_yes_no_pqal_with_the_official_445_marked():
+def test_test_split_is_yes_no_pqal_without_the_practice_questions():
     from collections import Counter
     records, _ = rb.load_test_queries("test", None)
-    assert len(records) == 890
-    assert Counter(r["final_decision"] for r in records) == {"yes": 552, "no": 338}
+    assert len(records) == 840
+    assert Counter(r["final_decision"] for r in records) == {"yes": 527, "no": 313}
     official = [r for r in records if r["official_test"]]
-    assert len(official) == 445
-    assert Counter(r["final_decision"] for r in official) == {"yes": 276, "no": 169}
+    assert len(official) == 444
+    assert Counter(r["final_decision"] for r in official) == {"yes": 276, "no": 168}
 
 
 def test_analysis_reports_the_official_test_set_separately(tmp_path):

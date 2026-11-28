@@ -34,6 +34,16 @@ RESCORES = "reliability_rescore.jsonl"
 REGENERATIONS = "reliability_regeneration.jsonl"
 RESULTS = "evaluation_results.json"
 
+# Prompt-development questions, excluded from the test split: the PQA-L questions inspected while developing the
+# generator prompt plus a random draw of non-official yes/no questions (seed 42), 25 yes and 25 no.
+PRACTICE_PUBIDS = frozenset({
+    "7482275", "8262881", "10575390", "10808977", "11380492", "11713724", "11729377", "11776681", "11882828", "11978239",
+    "14655021", "15000338", "15137012", "15687156", "15954832", "16151770", "16319544", "16414216", "16909975", "17089900",
+    "17551944", "18439500", "19299238", "19575307", "19653482", "19664156", "19712912", "19822586", "20156655", "20488985",
+    "20684175", "21558951", "21569408", "21592383", "21865668", "21881325", "21904069", "22440363", "22519710", "23234860",
+    "23414523", "24074624", "24172579", "24235894", "25432938", "25446909", "25957366", "26285789", "27491658", "27991408",
+})
+
 
 class BenchmarkAbort(RuntimeError):
     """Raised when the run cannot produce valid, live results."""
@@ -52,11 +62,13 @@ def append_jsonl(path: str, row: Dict[str, Any]) -> None:
 
 
 def load_test_queries(split: str, n: Optional[int]) -> Tuple[List[Dict[str, str]], str]:
-    """The queries with their reference evidence: test = the 890 yes/no PQA-L questions, maybe excluded
-    (official_test marks 445 of them), val = the validation queries of the seed-42 pqa_artificial partition."""
+    """The queries with their reference evidence: test = the 840 yes/no PQA-L questions, excluding maybe and the 50
+    PRACTICE_PUBIDS (official_test marks 444 of them), val = the validation queries of the seed-42 pqa_artificial
+    partition."""
     if split == "test":
         pqaa, source = load_pqal()
-        pubids = [p for p, item in pqaa.items() if str(item.get("final_decision", "")).lower() != "maybe"]
+        pubids = [p for p, item in pqaa.items()
+                  if str(item.get("final_decision", "")).lower() != "maybe" and p not in PRACTICE_PUBIDS]
     else:
         if not os.path.isfile(SPLITS_PATH):
             raise BenchmarkAbort(f"{SPLITS_PATH} not found. Run `python -m src.stage1_retriever.build_corpus` first.")
