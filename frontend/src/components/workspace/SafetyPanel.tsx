@@ -108,7 +108,7 @@ export default function SafetyPanel({ response, loading, session, onOpen }: Prop
 
             <div className="mx-4 mb-4 mt-1 p-3 rounded-xl bg-muted/60 text-[12px] text-muted-foreground leading-relaxed">
               <span className="font-mono">{scan.total_scanned}</span> retrieved → <span className="font-mono">{scan.blocked_count}</span> blocked →
-              top <span className="font-mono">30</span> to the reranker → <span className="font-mono">5</span> to the generator
+              <span className="font-mono">{scan.safe_count}</span> kept for the reranker → <span className="font-mono">5</span> to the generator
             </div>
           </>
         )}
