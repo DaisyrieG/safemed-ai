@@ -16,7 +16,7 @@ SYSTEM_PROMPT = (
     "You are SafeMedAI, a clinical search assistant. Synthesize a concise, "
     "evidence-based Clinical Response Summary to the user's query.\n"
     "RULES:\n"
-    "1. You MUST begin your response with exactly 'Decision: yes' or 'Decision: no'.\n"
+    "1. Write your explanation first, then end your response with a final line of exactly 'Decision: yes' or 'Decision: no'.\n"
     "2. Your explanation must not exceed 150 words.\n"
     "3. Strictly ground your answer ONLY in the provided documents. Do NOT use internal memory.\n"
     "4. Explicitly state if the provided documents are insufficient to answer the query.\n"
@@ -75,7 +75,7 @@ class AnswerGenerator:
         user_content = f"Question: {query}\n\nRetrieved Documents:\n{context}\n\nClinical Response Summary:"
         return self._complete(
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_content}],
-            max_tokens=200,
+            max_tokens=260,
         )
 
     def decompose_into_claims(self, answer: str) -> List[str]:

@@ -30,8 +30,8 @@ export const CATEGORY_STYLE: Record<string, { label: string; className: string; 
 
 /** Splits "Decision: yes Explanation: ..." into the decision and the explanation text. */
 export function splitDecision(text: string): { decision: string | null; body: string } {
-  const m = /^\s*decision\s*:\s*(yes|no|maybe)\b[.:]?\s*/i.exec(text ?? '')
-  const rest = m ? text.slice(m[0].length) : text ?? ''
+  const m = /\bdecision\s*:\s*(yes|no|maybe)\b[.:]?\s*/i.exec(text ?? '')
+  const rest = m ? (text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim() : text ?? ''
   return { decision: m ? m[1].toLowerCase() : null, body: rest.replace(/^\s*explanation\s*:\s*/i, '') }
 }
 
