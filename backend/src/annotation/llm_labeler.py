@@ -60,8 +60,10 @@ def _system_prompt(rubric_path: str) -> str:
         "no '...'); evidence_same_exposure / evidence_same_outcome = those sentences are about exactly the query's "
         "exposure / outcome (not a related one); 'same_direction' = they point the same way (yes/no) as the reference "
         "answer. "
-        "shares_* = the document is about the query's main condition / exposure / outcome (animal, cell or lab studies "
-        "and other populations still count)."
+        "shares_* = the document studies the query's named main condition / exposure / outcome, as a named disease, drug, "
+        "procedure, test or measured outcome (another type or subtype of the same disease, animal, cell or lab studies "
+        "and other populations still count); sharing only a general concept, organ, body system, field or mechanism "
+        "does not count."
     )
 
 
