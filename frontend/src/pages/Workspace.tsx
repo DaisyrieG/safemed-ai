@@ -224,7 +224,7 @@ export default function Workspace() {
                       </span>
                       {decision && (
                         <span className={`px-2.5 py-0.5 rounded-full border text-[12px] font-semibold capitalize ${DECISION_STYLE[decision] ?? ''}`}>
-                          Decision: {decision === 'maybe' ? 'Inconclusive' : decision}
+                          Decision: {decision}
                         </span>
                       )}
                     </div>

@@ -52,11 +52,11 @@ def append_jsonl(path: str, row: Dict[str, Any]) -> None:
 
 
 def load_test_queries(split: str, n: Optional[int]) -> Tuple[List[Dict[str, str]], str]:
-    """The queries with their reference evidence: test = all 1,000 PQA-L questions (official_test marks the 500 of
-    the official test set), val = the validation queries of the fixed seed-42 pqa_artificial partition."""
+    """The queries with their reference evidence: test = the 890 yes/no PQA-L questions, maybe excluded
+    (official_test marks 445 of them), val = the validation queries of the seed-42 pqa_artificial partition."""
     if split == "test":
         pqaa, source = load_pqal()
-        pubids = list(pqaa)
+        pubids = [p for p, item in pqaa.items() if str(item.get("final_decision", "")).lower() != "maybe"]
     else:
         if not os.path.isfile(SPLITS_PATH):
             raise BenchmarkAbort(f"{SPLITS_PATH} not found. Run `python -m src.stage1_retriever.build_corpus` first.")
