@@ -54,6 +54,30 @@ pip install -r requirements.txt
 The LLM is configured in `backend/.env` (see `backend/.env.example`): `OPENAI_API_KEY` for GPT-4o-mini,
 or `SAFEMED_LLM_BASE_URL` / `SAFEMED_LLM_MODEL` for a local OpenAI-compatible server such as LM Studio.
 
+### VS Code (Windows)
+
+1. Install **Python 3.12** (python.org, tick "Add to PATH"), **Node.js 22 LTS** and **Git**. Avoid the system Python 3.14 on the thesis laptop: Windows Application Control blocks its pyarrow DLL.
+2. *File → Open Folder…* the repo root (the folder with `README.md`, not `backend/`). Accept the recommended extensions (`.vscode/extensions.json`).
+3. In the terminal (`` Ctrl+` ``, PowerShell), from the repo root:
+   ```powershell
+   py -3.12 -m venv .venv
+   .venv\Scripts\Activate.ps1       # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+   cd frontend; npm install; cd ..
+   ```
+   Or run the tasks *Setup: create .venv…* and *Setup: install frontend deps* (`Ctrl+Shift+P` → *Tasks: Run Task*).
+4. `Ctrl+Shift+P` → *Python: Select Interpreter* → `.venv\Scripts\python.exe`. New terminals then show `(.venv)` and start in `backend/`.
+5. `copy backend\.env.example backend\.env` and fill in the generator (LM Studio or OpenAI) and the Groq judge/labeller keys.
+6. Copy the local-only files into place (see `HANDOFF.md`): `backend/models/safemed_filter/`, `backend/data/raw/ori_pqaa.json`, `backend/data/processed/`.
+7. Check: Testing panel (flask icon) → run all, or the task *Backend: run tests*.
+
+Run and debug (`F5`, *Run and Debug* panel):
+* **Web demo (backend + frontend)** starts the API on :8000 and Vite on :8443 together.
+* **Benchmark: run_benchmark** asks for its arguments, then runs from `backend/`.
+* **Train Stage 2 filter** asks for the output folder (default `models/safemed_filter_pqaa`, so the demo model is not overwritten).
+* **Current backend script** runs the open file (e.g. a `scripts/*.py`) with `backend/` as the working directory.
+
 ## Running the web demo
 
 ```bash

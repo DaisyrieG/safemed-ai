@@ -22,7 +22,11 @@ frontend/dist/
 .env.local
 
 # IDE & OS files
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
 .idea/
 .DS_Store
 Thumbs.db
