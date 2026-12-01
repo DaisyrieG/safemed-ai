@@ -1,0 +1,30 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.terminal.activateEnvironment": true,
+  "python.envFile": "${workspaceFolder}/backend/.env",
+  "python.analysis.extraPaths": ["${workspaceFolder}/backend"],
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}/backend",
+  "python.testing.pytestArgs": ["tests", "-q"],
+  "terminal.integrated.cwd": "${workspaceFolder}/backend",
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true
+  },
+  "search.exclude": {
+    "**/.venv": true,
+    "frontend/node_modules": true,
+    "backend/data/processed": true,
+    "backend/data/raw": true,
+    "backend/results/**/*.jsonl": true
+  },
+  "files.watcherExclude": {
+    "**/.venv/**": true,
+    "frontend/node_modules/**": true,
+    "backend/data/processed/**": true,
+    "backend/data/raw/**": true,
+    "backend/models/**": true
+  },
+  "files.autoSave": "afterDelay"
+}

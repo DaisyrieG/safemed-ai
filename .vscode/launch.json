@@ -1,0 +1,80 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend API (FastAPI :8000)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["src.api.app:app", "--host", "127.0.0.1", "--port", "8000"],
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/backend/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "Frontend (Vite :8443)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "cwd": "${workspaceFolder}/frontend"
+    },
+    {
+      "name": "Benchmark: run_benchmark (asks for args)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "src.stage5_evaluation.run_benchmark",
+      "args": "${input:benchmarkArgs}",
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/backend/.env",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Train Stage 2 filter",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "src.stage2_filter.train_filter",
+      "args": [
+        "--train", "data/annotations/filter_train.jsonl",
+        "--val", "data/annotations/filter_val.jsonl",
+        "--test", "data/annotations/filter_test.jsonl",
+        "--output-dir", "${input:filterOutputDir}",
+        "--epochs", "8"
+      ],
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/backend/.env",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Current backend script",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "cwd": "${workspaceFolder}/backend",
+      "envFile": "${workspaceFolder}/backend/.env",
+      "env": { "PYTHONPATH": "${workspaceFolder}/backend" },
+      "console": "integratedTerminal"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Web demo (backend + frontend)",
+      "configurations": ["Backend API (FastAPI :8000)", "Frontend (Vite :8443)"],
+      "stopAll": true
+    }
+  ],
+  "inputs": [
+    {
+      "id": "benchmarkArgs",
+      "type": "promptString",
+      "description": "run_benchmark arguments",
+      "default": "--n 200 --labels data/annotations/test_pair_labels.jsonl --filter-model models/safemed_filter_pqaa"
+    },
+    {
+      "id": "filterOutputDir",
+      "type": "promptString",
+      "description": "Output folder for the trained filter (don't overwrite the demo model by accident)",
+      "default": "models/safemed_filter_pqaa"
+    }
+  ]
+}
