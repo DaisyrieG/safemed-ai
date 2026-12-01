@@ -42,6 +42,7 @@ _args, _ = _ap.parse_known_args()
 FILTER_DIR = _args.filter_dir
 RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 OUT = _args.out or os.path.join(ROOT, "results", "rescore_current_filter.json")
+CKPT = OUT + ".ckpt.jsonl"      # one line per finished query, so a stopped run resumes
 
 TOP_POOL = 30
 TOP_K = 5
@@ -98,9 +99,27 @@ def main():
         return np.concatenate(out) if out else np.array([])
 
     rows, cand_rows = [], []
+    done_pubids = set()
+    if os.path.exists(CKPT):                                  # resume a stopped run
+        with open(CKPT, "r", encoding="utf-8") as f:
+            for line in f:
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
+                    continue                                   # a half-written final line
+                rows.append(rec["row"])
+                cand_rows.extend(rec["cands"])
+                done_pubids.add(rec["row"]["pubid"])
+        log(f"resuming: {len(done_pubids)} queries already scored in "
+            f"{os.path.relpath(CKPT, ROOT)}")
+
+    ckpt = open(CKPT, "a", encoding="utf-8")
     t0 = time.time()
+    n_done_now = 0
     for n, tr in enumerate(traces, 1):
         pubid, query = str(tr["pubid"]), tr["query"]
+        if pubid in done_pubids:
+            continue
         pool = tr["O1_pre_filter_pool"]
         ids = [str(c["id"]) for c in pool]
         texts = [text_by_id.get(i, "") for i in ids]
@@ -109,6 +128,7 @@ def main():
 
         p = p_harmful(query, texts)
 
+        cand_start = len(cand_rows)                           # this query's slice, for the checkpoint
         for i, lab, pi, c in zip(ids, labels, p, pool):
             cand_rows.append({"pubid": pubid, "doc_id": i, "gold": lab,
                               "p_hd": float(pi), "removed": bool(pi > tau),
@@ -140,12 +160,21 @@ def main():
             "n_reinstated": reinstated,
         })
 
-        if n % 25 == 0 or n == len(traces):
-            rate = n / max(time.time() - t0, 1e-9)
-            log(f"  {n}/{len(traces)} queries  ({rate:.2f}/s, eta {(len(traces)-n)/max(rate,1e-9)/60:.1f} min)")
+        this_cands = cand_rows[cand_start:]
+        ckpt.write(json.dumps({"row": rows[-1], "cands": this_cands}) + chr(10))
+        ckpt.flush()
+        n_done_now += 1
 
+        if n_done_now % 25 == 0 or n == len(traces):
+            rate = n_done_now / max(time.time() - t0, 1e-9)
+            left = len(traces) - len(rows)
+            log(f"  {len(rows)}/{len(traces)} queries  ({rate:.2f}/s, "
+                f"eta {left / max(rate, 1e-9) / 60:.1f} min)")
+
+    ckpt.close()
     json.dump({"tau": tau, "filter_dir": FILTER_DIR, "per_query": rows, "candidates": cand_rows},
               open(OUT, "w", encoding="utf-8"))
+    os.remove(CKPT)                                           # run finished; checkpoint retired
     log(f"wrote {OUT}")
 
 

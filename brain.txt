@@ -1,0 +1,289 @@
+================================================================================
+SafeMedAI — STATE OF THE TOOL AND WHAT IT WOULD TAKE TO SUPPORT H1-H4
+Last updated: 2026-12-01
+================================================================================
+
+Read this first. It says what exists, what the numbers are, and exactly what
+each hypothesis would require. Nothing here is estimated; every figure is
+read from a file in results/ or experiments/results/.
+
+
+================================================================================
+PART 1 — WHAT THE TOOL IS
+================================================================================
+
+Five stages. Control and treatment differ ONLY in whether Stage 2 runs.
+
+  Stage 1  Retriever    sentence-transformers/all-MiniLM-L6-v2 + FAISS
+                        211,269 PubMed abstracts, returns top-50
+                        backend/src/rag/retriever.py
+
+  Stage 2  FILTER       3-class cross-encoder (GD / MD / HD)
+                        blocks candidates with P(HD) > tau
+                        THIS IS THE CONTRIBUTION UNDER TEST
+                        backend/src/stage2_filter/filter.py, train.py
+
+  Stage 3  Reranker     cross-encoder/ms-marco-MiniLM-L-6-v2
+                        30-candidate pool -> top-5 (BOTH conditions)
+
+  Stage 4  Generator    gpt-4o-mini, temperature 0, 150-word cap
+                        binary "Decision: yes" / "Decision: no"
+                        backend/src/rag/generator.py
+
+  Stage 5  Judge        gpt-4o, claim-level verification
+                        DIFFERENT model from the generator, deliberately
+                        experiments/evaluation/judge.py
+
+Data splits, seed 42, frozen:  train 1,000 / val 250 / test 500 queries
+Test candidates: 500 x 50 = 25,000.  Labelled harmful: 84 (0.34%)
+
+
+================================================================================
+PART 2 — THE RESULTS AS THEY STAND (N = 500, all judged)
+================================================================================
+
+Source: experiments/results/benchmark_n500/evaluation_results_full.json
+
+  HYPOTHESIS                 CONTROL   TREATMENT    b     c    p-value   STATUS
+  H1  Hallucination Rate      0.4800     0.5120    49    65   0.1601    NOT SUPPORTED
+  H2a HD-induced              0.0200     0.0200     0     0   1.0000    NOT SUPPORTED
+  H2b Answer Accuracy         0.2640     0.2560     6     2   0.2891    NOT SUPPORTED
+  H3  HD@Top-5                0.0096     0.0096     -     -   1.0000    NOT SUPPORTED
+  H4  Hit@5                   0.4760     0.4700     3     0   0.2500    NOT SUPPORTED
+  sec Unsupported-Claim Rate  0.1014     0.1029     -     -   0.8381    no difference
+
+  H1 95% CI on the difference: [-0.0740, +0.0100] over 114 discordant pairs.
+  The effect is BOUNDED, not merely unmeasured.
+
+Filters tested, all on the same 500 queries and 25,000 candidates:
+
+  FILTER                   TAU    AUROC    CAUGHT   REMOVED   GD LOST   H3 p     H4 disc
+  primary                  0.80   0.6140    0/84       20        8      -        3
+  retrained                0.34   0.7779    6/84      330       50      0.2568   3
+  biomedical F1            0.85   0.7267    3/84       29        1      1.0000   3
+  biomedical F2 (refroze)  0.42   0.7267    8/84      299       43      0.5112   11
+  trained-with-F2 seed44   0.47   ?         ?          ?         ?      ?        ?     <- PENDING RESCORE
+
+
+================================================================================
+PART 3 — WHY NOTHING IS SUPPORTED (the causal chain)
+================================================================================
+
+1. ROOT CAUSE: almost no harmful examples to learn from.
+     train.jsonl  27,750 rows ->  298 harmful (1.07%)
+     val.jsonl     5,000 rows ->   46 harmful (0.92%)
+
+2. The model never learned HD. Median P(HD) on a genuinely harmful test
+   document is 0.0165. It is confidently certain they are safe.
+
+3. tau is selected on noise. At the frozen tau the validation confusion is
+   TP 4, FP 18, FN 42, TN 4936 — F1 maximised over FOUR true positives.
+   Three identically trained seeds chose tau 0.36, 0.72, 0.85.
+
+4. H3 fails because FN = 76-81 of 84. NOT because FP is high.
+
+5. H4 fails because only 3 discordant pairs existed; with 3, the smallest
+   attainable two-sided p is 0.25. The F2 threshold raised this to 11.
+
+6. H1 and H2 CANNOT succeed downstream of H3:
+     - 489 of 500 queries got an IDENTICAL Top-5 in both conditions
+     - yet only 43 of 200 answers were byte-identical
+     - the generator at temperature 0 reproduces its own text 20% of the
+       time and its hallucination flag 85% (kappa 0.6939, BELOW the 0.80
+       criterion the study sets for instruments)
+     - noise floor 15 points vs an H1 effect of 3.2 points
+   H1 is measuring generator variability, not the filter.
+
+7. THE LABELLING IS THE REAL CONSTRAINT.
+   A 200-pair pilot (results/relabel_pilot_withref.json) relabelled training
+   candidates under the project's OWN codebook v3:
+       HD rate under labels used in the study :  1.00%
+       HD rate under codebook v3             : 33.00%   (33x)
+       agreement between the two rules       :  0.67
+   Projected onto test: 84 harmful becomes ~8,250; 20 queries with a harmful
+   document in Top-5 becomes ~825.
+   The 0.34% base rate is an ARTEFACT OF THE LABELLING RULE.
+
+8. The reranker makes it worse, not better. Harmful documents survive the
+   pipeline at 2.86x the rate of an average candidate (28.6% vs 10.0%),
+   because a relevance reranker rewards exactly what defines a distracting
+   document: topical match without an answer. Share rises 0.34% -> 0.45%
+   -> 0.96% from retrieval to final context.
+
+
+================================================================================
+PART 4 — WHAT EACH HYPOTHESIS WOULD REQUIRE
+================================================================================
+
+Nothing below is a trick. Each is the honest requirement.
+
+--------------------------------------------------------------------------------
+H3  HD@Top-5 (treatment < control)
+--------------------------------------------------------------------------------
+NEEDS: harmful documents removed from the final five in enough queries.
+  Currently 20 of 500 queries have a harmful document in control Top-5.
+  Need roughly 6 of those 20 cleared for p < 0.05.
+  Best so far: 8 of 84 harmful caught overall, 3 queries improved.
+
+HOW:
+  (a) Relabel all partitions under codebook v3 so the target actually exists
+      ($5.78, ~3 h)         python experiments/relabel_all.py --split train
+                            python experiments/relabel_all.py --split val
+                            python experiments/relabel_all.py --split test
+  (b) Retrain on the corrected labels (GPU, ~2 h in Colab)
+  (c) Re-freeze tau on validation, rescore test (~2 h, free)
+  ODDS: roughly even, once the base rate is real.
+
+--------------------------------------------------------------------------------
+H4  Hit@5 (two-sided difference)
+--------------------------------------------------------------------------------
+NEEDS: at least 6 discordant pairs AND a lopsided split.
+  Currently 11 discordant at tau 0.42, split 8 vs 3 (p = 0.2266).
+  11 discordant CAN reach p < 0.05 if the split is lopsided enough.
+HOW: same as H3. More removals produce more discordance.
+  NOTE: H4 "supported" may mean WORSE ground-truth retention, since it is
+  two-sided. That is still a result, but say so plainly.
+  ODDS: roughly even.
+
+--------------------------------------------------------------------------------
+H1  Hallucination Rate (treatment < control)
+--------------------------------------------------------------------------------
+NEEDS THREE THINGS, in order:
+  1. H3 must move first. If the Top-5 does not change, Stage 4 receives the
+     same documents and cannot respond.
+  2. The effect must exceed the 15-point generator noise floor. The observed
+     effect is 3.2 points, in the WRONG direction.
+  3. Answers must be REGENERATED against the new context and RE-JUDGED. The
+     current 1,000 answers were written against the old Top-5.
+HOW:
+  (a) everything under H3, then
+  (b) regenerate 1,000 answers        $0.38
+  (c) re-judge 1,000 answers, gpt-4o  $10.50
+  ODDS: low. The noise floor is the hard part and it does not move.
+
+--------------------------------------------------------------------------------
+H2a HD-induced Hallucination Rate
+--------------------------------------------------------------------------------
+CURRENTLY IMPOSSIBLE. b = 0 and c = 0: ZERO discordant pairs out of 500.
+  McNemar is undefined; p = 1 by definition. 10 events in 500 queries.
+  No sample size, filter, or statistical test changes this.
+HOW: only a higher harmful base rate creates events. At 33% HD there would be
+  many more harmful documents in context, so more HD-induced hallucinations
+  and real discordance. Requires the full relabel + retrain + regenerate +
+  re-judge chain.
+  ODDS: low to moderate, and only after everything above.
+
+--------------------------------------------------------------------------------
+H2b Answer Accuracy
+--------------------------------------------------------------------------------
+CONFOUNDED by a prompt defect: 62% of answers began "Decision: maybe" and
+  were scored incorrect by FORMAT, not content. The prompt is now binary-only
+  (generator.py), but the frozen answers still carry the defect.
+HOW: regenerate with the corrected prompt ($0.38) and re-judge ($10.50).
+  ODDS: the measure becomes meaningful; whether the filter helps is unknown.
+
+
+================================================================================
+PART 5 — THE FULL RE-RUN, COSTED
+================================================================================
+
+  STEP                                      COST      TIME      BLOCKER
+  1 Relabel train+val+test under v3        $5.78     ~3 h      funding
+  2 Retrain filter on corrected labels     free      ~2 h      needs a GPU
+  3 Re-freeze tau on validation            free      ~25 min   -
+  4 Rescore test (resumable)               free      ~2 h      -
+    -> NEW H3 and H4
+  5 Regenerate 1,000 answers               $0.38     ~1 h      -
+  6 Re-judge 1,000 answers with gpt-4o    $10.50     ~1.5 h    -
+    -> NEW H1 and H2
+
+  TOTAL for H3/H4 only : $5.78,  ~7 hours
+  TOTAL for all four   : $16.66, ~10 hours
+
+  RULES THAT MUST HOLD THROUGHOUT:
+    - train on TRAIN only
+    - select and freeze tau on VALIDATION only
+    - touch TEST exactly once, after tau is frozen
+    - never mix judges within a result
+    - report the original run alongside the new one; do not delete it
+
+
+================================================================================
+PART 6 — HOW TO RUN WHAT EXISTS
+================================================================================
+
+Rescore a filter against the recorded test candidates (free, resumable):
+    python experiments/rescore_current_filter.py \
+        --filter-dir backend/models/filter_f2_seed44 \
+        --out results/rescore_f2_trained.json
+  Stop it any time; rerun the same line and it resumes from its checkpoint.
+
+Compute H3/H4 statistics from that:
+    python experiments/analyze_rescore.py \
+        --in results/rescore_f2_trained.json \
+        --out results/rescore_f2_trained_statistics.json
+
+Rebuild every Chapter 4 table and figure (free, no inference):
+    python scripts/05_evaluate_and_matrices.py
+
+See what each threshold rule would freeze, validation only:
+    python experiments/validation_threshold_sweep.py --filter-dir <dir>
+
+Judging status and cost before spending anything:
+    python experiments/evaluation/resume_judging.py --status
+
+Train a filter (GPU strongly recommended):
+    python -m src.stage2_filter.train --base <checkpoint> --tau-beta 2 \
+        --epochs 3 --bs 32 --lr 2e-5 --seed 44 --out <dir>
+  --tau-beta 2 weights recall 4x precision. 1.0 is the F1 rule.
+
+Tests:
+    python -m pytest experiments/tests/ -q        (46 tests)
+
+
+================================================================================
+PART 7 — WHAT IS STILL MISSING
+================================================================================
+
+  [ ] Cohen's kappa, Tables 15-16. Two reviewers, 300 pairs each, ~5 h each.
+      Sheets are prepared and blind. THIS IS THE ONLY GAP MONEY CANNOT CLOSE.
+      NOTE: reviewers use codebook v3; the study's labels are v1. Expect LOW
+      kappa. That is the labelling finding confirming itself, not reviewer
+      error. Report it as evidence.
+
+  [ ] Judge-versus-human validation. Not done; report as a limitation.
+
+  [ ] Power-analysis values for Chapter 3 p.39 (two [__] placeholders).
+      Only the team has these.
+
+  [ ] Rescore of trained-with-F2 seed 44 (command in Part 6).
+
+
+================================================================================
+PART 8 — THE CONTRIBUTION, IF NOTHING ELSE CHANGES
+================================================================================
+
+Four unsupported hypotheses is not an empty result. What was established:
+
+  1. A relevance reranker CONCENTRATES distracting documents, by 2.86x.
+     Measured on 25,000 labelled candidates. Filtering before that stage
+     therefore cannot reduce exposure.
+
+  2. The harmful base rate swings 33x on one clause of an annotation rule.
+     Any study reporting harmful-document exposure without pinning the
+     HD/MD boundary is reporting an artefact of its codebook.
+
+  3. The effect on hallucination is BOUNDED: 95% CI [-0.0740, +0.0100].
+     At this base rate the intervention helps by at most 1 point.
+
+  4. Answer-level hallucination flags cannot detect effects below about 15
+     points, because the generator reproduces its own flag only 85% of the
+     time at temperature 0. This is a constraint on RAG evaluation design,
+     not on this filter.
+
+  5. No threshold can separate the classes: the highest-scoring NON-harmful
+     candidate (0.5207) outranks EVERY harmful candidate (0.4165).
+
+================================================================================
+END
+================================================================================
