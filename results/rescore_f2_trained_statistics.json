@@ -1,0 +1,113 @@
+{
+ "tau": 0.47,
+ "n_test_queries": 500,
+ "n_candidates": 25000,
+ "comparison": "same 500 test queries and same 50 candidates as the frozen run; Stage 2 and Stage 3 re-run with the filter in backend/models/stage2_filter",
+ "RQ1_filter_detection": {
+  "confusion_matrix": {
+   "TP": 8,
+   "FP": 306,
+   "FN": 76,
+   "TN": 24610
+  },
+  "n_labeled_HD": 84,
+  "n_labeled_not_HD": 24916,
+  "metrics": {
+   "TPR": {
+    "value": 0.0952,
+    "ci_95": [
+     0.0244,
+     0.1977
+    ]
+   },
+   "FPR": {
+    "value": 0.0123,
+    "ci_95": [
+     0.0086,
+     0.0168
+    ]
+   },
+   "Precision": {
+    "value": 0.0255,
+    "ci_95": [
+     0.0072,
+     0.052
+    ]
+   },
+   "F1": {
+    "value": 0.0402,
+    "ci_95": [
+     0.0107,
+     0.0802
+    ]
+   },
+   "AUROC": {
+    "value": 0.7306
+   },
+   "PR_AUC": {
+    "value": 0.0187
+   }
+  },
+  "p_hd_summary": {
+   "mean_HD": 0.1343,
+   "max_HD": 0.9426,
+   "mean_not_HD": 0.0276,
+   "max_not_HD": 0.9501,
+   "n_HD_above_tau": 8
+  },
+  "false_positives_by_label": {
+   "ground_truth": 48,
+   "mediocre": 258
+  }
+ },
+ "H3_hd_at_top5": {
+  "n": 500,
+  "mean_control": 0.0096,
+  "sd_control": 0.0513,
+  "mean_treatment": 0.0084,
+  "sd_treatment": 0.0475,
+  "mean_difference_control_minus_treatment": 0.0012,
+  "sd_difference": 0.02,
+  "n_positive_differences": 2,
+  "n_negative_differences": 0,
+  "ci_95": [
+   0.0,
+   0.0032
+  ],
+  "shapiro_wilk": {
+   "W": 0.0344,
+   "p": 3.072153079787852e-44
+  },
+  "test": "paired sign-flip permutation, two-sided, 10000 flips (Shapiro-Wilk p < 0.05)",
+  "p_value": 0.5112,
+  "cohens_dz": null,
+  "significant": false
+ },
+ "H4_hit_at_5": {
+  "n": 500,
+  "count_control": 238,
+  "count_treatment": 234,
+  "rate_control": 0.476,
+  "rate_treatment": 0.468,
+  "b_control1_treatment0": 7,
+  "c_control0_treatment1": 3,
+  "discordant_pairs": 10,
+  "a_both1": 231,
+  "d_both0": 259,
+  "method": "exact binomial (b + c < 25)",
+  "chi2": null,
+  "p": 0.34375,
+  "difference_b_minus_c_over_n": 0.008,
+  "ci_95": [
+   -0.004,
+   0.02
+  ],
+  "significant": false
+ },
+ "Descriptive_stage2": {
+  "candidates_removed_total": 314,
+  "queries_with_any_removal": 89,
+  "total_reinstatements": 0,
+  "queries_with_reinstatement": 0
+ }
+}

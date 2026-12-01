@@ -285,5 +285,205 @@ Four unsupported hypotheses is not an empty result. What was established:
      candidate (0.5207) outranks EVERY harmful candidate (0.4165).
 
 ================================================================================
+PART 9 — GETTING CHAPTERS 1 AND 2 ACCEPTED
+================================================================================
+
+Panel Comment #2 was: "Where is the threshold? Who said it? What is the
+source?" The answer is that Chapter 2 never justifies a single number the
+study sets. Full detail in documents/Parameter_Literature_Audit.md.
+
+GOOD NEWS: the literature you need is ALREADY CITED in Chapter 2. It is just
+never connected to the numbers. Nothing has to be withdrawn. The fixes are
+additive and take about 20 minutes in Word.
+
+--------------------------------------------------------------------------------
+9.1  AUDIT — what is grounded and what is not
+--------------------------------------------------------------------------------
+  PARAMETER                 VALUE        IN CH3    SOURCED?   IN CH2?   STATUS
+  Cohen kappa threshold     >= 0.80      p.50,51   yes        YES       OK
+  Document taxonomy         GD/MD/HD     Ch3       yes        YES       OK
+  tau selection rule        max F1       p.42,54   yes        no        WRONG CHAPTER
+  tau sweep range           0.01-0.99    NOWHERE   -          no        MISSING ENTIRELY
+  First-stage candidates    top 50       p.50      no         no        UNJUSTIFIED
+  Reranker input cap        top 30       p.42      no         no        UNJUSTIFIED
+  Final context             top 5        p.42      no         no        UNJUSTIFIED
+  Fallback reinstatement    < 5 docs     p.42      no         no        UNJUSTIFIED
+  Generator temperature     0            p.42      no         no        UNJUSTIFIED
+  Explanation cap           150 words    p.42      no         no        UNJUSTIFIED
+  McNemar exact cut-off     b + c < 25   p.54-56   no         no        UNJUSTIFIED
+  Bootstrap resamples       10,000       p.57      no         no        UNJUSTIFIED
+  Significance level        alpha 0.05   p.38,54   no         no        low risk
+
+  Chapter 2 contains ZERO occurrences of: F1, precision, recall, imbalance,
+  McNemar, bootstrap, temperature, or threshold in a tuning sense. A panelist
+  looking in the literature review finds nothing.
+
+  IMPORTANT: Chapter 3 p.54 DOES justify the F1 rule properly, citing
+  van Rijsbergen (1979), Powers (2011) and Saito & Rehmsmeier (2015).
+  The problem is placement, not absence. Do not rewrite p.54.
+
+  ALSO: Chapters 1-3 are CORRECT about top-30 for both conditions and about
+  excluding Wilcoxon. It is the Tool Revision Matrix that is wrong on both.
+  Fix the Matrix, leave the chapters alone.
+
+--------------------------------------------------------------------------------
+9.2  THREE INSERTIONS INTO CHAPTER 2
+--------------------------------------------------------------------------------
+INSERT A — after the Karpukhin funnel passage (ends "...before applying
+cross-encoder judgment to the reduced set."). Justifies 50 / 30 / 5:
+
+  The specific sizes of each stage in such a funnel are an engineering
+  choice rather than a constant fixed by theory, and published systems adopt
+  values that differ by orders of magnitude: Nogueira and Cho (2019) rerank
+  the top 1,000 lexical candidates with a cross-encoder, while Karpukhin et
+  al. (2020) retrieve 100 passages and pass 20 to the reader. What the
+  literature establishes is the principle that each successive stage should
+  operate over a smaller set than the one before it, and that the final set
+  presented to a generator should be small enough for the model to use
+  effectively. The present study instantiates this funnel at 50 retrieved
+  candidates, a 30-candidate reranking pool, and 5 final documents, with the
+  same cap applied in both conditions so that any difference in outcome is
+  attributable to the filter rather than to context size.
+
+INSERT B — immediately after the Liu et al. (2024) sentence about evidence
+being buried within a long context window. Justifies top-5 specifically:
+
+  This finding bears directly on how many documents a generator should
+  receive. Because evidence placed deep in a long context is attended to
+  less reliably, enlarging the final context does not monotonically improve
+  answer quality, and a small, well-ordered set is preferable to an
+  exhaustive one. Cuconasu et al. (2024) reach a compatible conclusion from
+  the opposite direction, showing that the composition of the retrieved set,
+  and in particular the presence of related but non-answer-bearing
+  documents, affects generation more than the raw number of relevant
+  documents does. Together these results motivate a deliberately small final
+  context in which the identity of each document matters, which is the
+  regime in which a pre-reranking filter would be expected to have the
+  greatest effect.
+
+INSERT C — new paragraph in the evaluation-methods section of Chapter 2.
+THIS IS THE ONE THAT ANSWERS PANEL COMMENT #2:
+
+  A classifier that outputs a continuous score requires an operating
+  threshold before it can act, and the literature is explicit that no single
+  value is universally correct. Provost and Fawcett (2001) show that the
+  optimal threshold depends on the class distribution and the relative cost
+  of each error type, so a value transferred from another dataset carries no
+  guarantee. Lipton et al. (2014) analyse threshold selection that maximises
+  the F1-score specifically and show that the optimal threshold is a
+  property of the score distribution rather than a constant. For imbalanced
+  problems, Saito and Rehmsmeier (2015) demonstrate that precision-recall
+  summaries characterise minority-class performance more faithfully than
+  ROC-based summaries, because the latter are dominated by the abundant
+  negative class. These results jointly imply that a harmful-document
+  threshold must be estimated empirically on held-out data that is not used
+  for evaluation, rather than adopted from prior work, and that it should be
+  selected against a precision-recall criterion. The present study follows
+  this practice: the threshold is swept on the validation partition alone
+  and frozen before any test query is scored.
+
+--------------------------------------------------------------------------------
+9.3  FOUR SMALL FIXES IN CHAPTER 3
+--------------------------------------------------------------------------------
+FIX 1 — p.42, replace the tau selection sentence. Closes the missing sweep
+range AND puts the citation at the point of use:
+
+  The threshold tau is selected on the validation partition by an exhaustive
+  sweep over the range 0.01 to 0.99 in increments of 0.01, retaining the
+  value that maximises the F1-score of the harmful class. The full sweep,
+  the selected value, and the validation F1 attained at that value are
+  recorded in the model configuration file before any test query is scored.
+  No test query, candidate or label is read during this procedure. Because
+  the optimal operating point of a classifier depends on the class
+  distribution and the relative cost of each error type (Provost & Fawcett,
+  2001; Lipton et al., 2014), tau is estimated empirically rather than
+  adopted as a constant from prior work.
+
+FIX 2 — p.43, Stage 4. DELETE the third decision value. It currently offers
+"Decision: yes", "Decision: no", or "Decision: maybe". Replace with:
+  to begin with either "Decision: yes" or "Decision: no",
+
+FIX 3 — p.54, after the exact/chi-square switch:
+  The exact binomial form is used when the number of discordant pairs is
+  below 25 and the chi-square form with the Edwards continuity correction
+  (Edwards, 1948) otherwise, following the conventional guidance that the
+  chi-square approximation to the binomial becomes reliable at approximately
+  this number of discordant observations (Fleiss, Levin, & Paik, 2003).
+
+FIX 4 — p.57, resampling:
+  Ten thousand replicates is a conventional choice for percentile intervals
+  at the 95% level, sufficient for the Monte Carlo error of the interval
+  endpoints to be small relative to their width (Davison & Hinkley, 1997).
+
+Also NAME THE STAGE 2 BASE ENCODER in Chapter 3, which currently leaves it
+blank: microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract, a
+domain-pretrained encoder fine-tuned by the researchers as a three-class
+cross-encoder, sharing no weights with the Stage 3 reranker.
+
+--------------------------------------------------------------------------------
+9.4  NEW REFERENCE ENTRIES NEEDED
+--------------------------------------------------------------------------------
+  Davison, A. C., & Hinkley, D. V. (1997). Bootstrap methods and their
+      application. Cambridge University Press.
+  Edwards, A. L. (1948). Note on the correction for continuity in testing
+      the significance of the difference between correlated proportions.
+      Psychometrika, 13(3), 185-187.
+  Efron, B., & Tibshirani, R. J. (1993). An introduction to the bootstrap.
+      Chapman & Hall.
+  Fleiss, J. L., Levin, B., & Paik, M. C. (2003). Statistical methods for
+      rates and proportions (3rd ed.). John Wiley & Sons.
+  Lipton, Z. C., Elkan, C., & Naryanaswamy, B. (2014). Optimal thresholding
+      of classifiers to maximize F1 measure. ECML PKDD 2014, 225-239.
+  Nogueira, R., & Cho, K. (2019). Passage re-ranking with BERT.
+      arXiv:1901.04085.
+  Provost, F., & Fawcett, T. (2001). Robust classification for imprecise
+      environments. Machine Learning, 42(3), 203-231.
+
+  VERIFY each against your own copy before submission. Author, year and
+  claim are given; confirm page numbers yourself.
+
+  Already in your list and reused above: Cohen (1960), Cuconasu et al.
+  (2024), Karpukhin et al. (2020), Landis & Koch (1977), Liu et al. (2024),
+  McNemar (1947), Powers (2011), Saito & Rehmsmeier (2015), van Rijsbergen
+  (1979).
+
+--------------------------------------------------------------------------------
+9.5  THE SPOKEN ANSWER TO PANEL COMMENT #2
+--------------------------------------------------------------------------------
+Three sentences. Memorise them.
+
+  The threshold is not taken from prior literature, because the literature
+  establishes that it cannot be. Provost and Fawcett (2001) and Lipton et
+  al. (2014) show that the optimal operating threshold of a classifier is a
+  property of its own score distribution and of the class balance it faces,
+  so a value borrowed from another study would carry no guarantee on ours.
+  We therefore swept tau from 0.01 to 0.99 on the validation partition,
+  selected the value maximising harmful-class F1, and froze it in the model
+  configuration before any test query was scored — and we report that the
+  value chosen was unstable across three training seeds, ranging from 0.36
+  to 0.85, which we treat as a finding rather than conceal.
+
+The last clause is what converts a weakness into evidence of rigour. A panel
+trusts a group that volunteers the instability before being asked.
+
+--------------------------------------------------------------------------------
+9.6  CHECKLIST FOR CHAPTERS 1-2 ACCEPTANCE
+--------------------------------------------------------------------------------
+  [ ] Insert A into Chapter 2 (justifies 50 / 30 / 5)
+  [ ] Insert B into Chapter 2 (justifies top-5 specifically)
+  [ ] Insert C into Chapter 2 (answers Panel Comment #2 where they look)
+  [ ] Fix 1 in Chapter 3 (sweep range + citation at point of use)
+  [ ] Fix 2 in Chapter 3 (delete the third decision value)
+  [ ] Fix 3 and 4 in Chapter 3 (b+c<25, 10,000 resamples)
+  [ ] Name the Stage 2 base encoder in Chapter 3
+  [ ] Add the 7 new reference entries
+  [ ] Correct the Tool Revision Matrix on top-30 and on Wilcoxon
+  [ ] Supply the two [__] power-analysis values on Ch3 p.39. ONLY THE TEAM
+      HAS THESE. Ask whoever ran the power analysis. If nobody has them,
+      recompute from the observed discordance and state that the sample size
+      was fixed in advance on practical grounds.
+  [ ] Memorise 9.5
+
+================================================================================
 END
 ================================================================================
