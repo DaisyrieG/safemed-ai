@@ -1,0 +1,38 @@
+{
+  "primary": {
+    "TP": 0,
+    "FP": 20,
+    "FN": 84,
+    "TN": 24896
+  },
+  "H1_hallucination_rate": {
+    "a_both1": 70,
+    "b_control1_treatment0": 23,
+    "c_control0_treatment1": 27,
+    "d_both0": 80
+  },
+  "H2_hd_induced_hallucination_rate": {
+    "a_both1": 2,
+    "b_control1_treatment0": 0,
+    "c_control0_treatment1": 0,
+    "d_both0": 198
+  },
+  "H2_answer_accuracy": {
+    "a_both1": 58,
+    "b_control1_treatment0": 1,
+    "c_control0_treatment1": 1,
+    "d_both0": 140
+  },
+  "retrained": {
+    "TP": 6,
+    "FP": 324,
+    "FN": 78,
+    "TN": 24592
+  },
+  "biomedical": {
+    "TP": 8,
+    "FP": 291,
+    "FN": 76,
+    "TN": 24625
+  }
+}

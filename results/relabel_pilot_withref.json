@@ -1,0 +1,1218 @@
+{
+ "n": 200,
+ "model": "gpt-4o-mini",
+ "partition": "train",
+ "old_counts": {
+  "mediocre": 184,
+  "harmful": 2,
+  "ground_truth": 14
+ },
+ "new_counts": {
+  "mediocre": 132,
+  "harmful": 66,
+  "ground_truth": 2
+ },
+ "agreement": 0.67,
+ "pairs": [
+  {
+   "pubid": "10894573",
+   "doc_id": "pqa_7657111",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "11886476",
+   "doc_id": "pqa_19196398",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "1591820",
+   "doc_id": "pqa_8419027",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16436963",
+   "doc_id": "pqa_17889104",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20303474",
+   "doc_id": "pqa_21384103",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22574533",
+   "doc_id": "pqa_14646377",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "26973433",
+   "doc_id": "pqa_19058139",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "18716485",
+   "doc_id": "pqa_16601211",
+   "old": "harmful",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16008690",
+   "doc_id": "pqa_20487690",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "14664137",
+   "doc_id": "pqa_15201621",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "22829345",
+   "doc_id": "pqa_16082280",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "9833908",
+   "doc_id": "pqa_26858005",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24220563",
+   "doc_id": "pqa_21806788",
+   "old": "ground_truth",
+   "new": "ground_truth"
+  },
+  {
+   "pubid": "23364484",
+   "doc_id": "pqa_20463646",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "17727729",
+   "doc_id": "pqa_22691411",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "22736016",
+   "doc_id": "pqa_16564862",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22614171",
+   "doc_id": "pqa_15001015",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20842944",
+   "doc_id": "pqa_11108486",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "25052221",
+   "doc_id": "pqa_27278271",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "20684828",
+   "doc_id": "pqa_17761940",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "27855706",
+   "doc_id": "pqa_21073708",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23280471",
+   "doc_id": "pqa_20709738",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25175842",
+   "doc_id": "pqa_10389801",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20053285",
+   "doc_id": "pqa_27822631",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25599961",
+   "doc_id": "pqa_10597395",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "11003745",
+   "doc_id": "pqa_24170267",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "25586951",
+   "doc_id": "pqa_18029110",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23642304",
+   "doc_id": "pqa_11408770",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "24795203",
+   "doc_id": "pqa_18090186",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "8977995",
+   "doc_id": "pqa_11300377",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16476763",
+   "doc_id": "pqa_16433726",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "15550686",
+   "doc_id": "pqa_18323504",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "19151048",
+   "doc_id": "pqa_18405408",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "21490075",
+   "doc_id": "pqa_17413095",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21999870",
+   "doc_id": "pqa_26074318",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27623498",
+   "doc_id": "pqa_20480656",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "21704404",
+   "doc_id": "pqa_25912236",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27453083",
+   "doc_id": "pqa_23010783",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "15607672",
+   "doc_id": "pqa_25277998",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27000486",
+   "doc_id": "pqa_19690405",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "26205321",
+   "doc_id": "pqa_25564158",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24008975",
+   "doc_id": "pqa_19145512",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27222933",
+   "doc_id": "pqa_11726817",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "19577246",
+   "doc_id": "pqa_24977757",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "25134448",
+   "doc_id": "pqa_20950612",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "24463111",
+   "doc_id": "pqa_18819900",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "24030317",
+   "doc_id": "pqa_19575800",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "15586781",
+   "doc_id": "pqa_23352971",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21039413",
+   "doc_id": "pqa_23702389",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "19997562",
+   "doc_id": "pqa_26793299",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "27716883",
+   "doc_id": "pqa_23351510",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23352181",
+   "doc_id": "pqa_22652468",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23343404",
+   "doc_id": "pqa_27146044",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "11584393",
+   "doc_id": "pqa_27043897",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "11479839",
+   "doc_id": "pqa_24952804",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "18603577",
+   "doc_id": "pqa_21625056",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27075010",
+   "doc_id": "pqa_24504811",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21255247",
+   "doc_id": "pqa_15013274",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27061106",
+   "doc_id": "pqa_23342074",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "26352395",
+   "doc_id": "pqa_20010073",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "19572286",
+   "doc_id": "pqa_26747525",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "26389772",
+   "doc_id": "pqa_17641546",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "17270619",
+   "doc_id": "pqa_22212295",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "21788989",
+   "doc_id": "pqa_21506630",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23010493",
+   "doc_id": "pqa_1735161",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "24843784",
+   "doc_id": "pqa_20360596",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23432897",
+   "doc_id": "pqa_18616806",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21448421",
+   "doc_id": "pqa_12957127",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "24801217",
+   "doc_id": "pqa_25285913",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24003870",
+   "doc_id": "pqa_17313307",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "15547530",
+   "doc_id": "pqa_20565760",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23619510",
+   "doc_id": "pqa_22279954",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "14614573",
+   "doc_id": "pqa_18636294",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "17541018",
+   "doc_id": "pqa_23774879",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22438960",
+   "doc_id": "pqa_22768115",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "18587493",
+   "doc_id": "pqa_21921980",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23792644",
+   "doc_id": "pqa_21342503",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "21654374",
+   "doc_id": "pqa_27213678",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "1445455",
+   "doc_id": "pqa_14973428",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20623293",
+   "doc_id": "pqa_12828694",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25497585",
+   "doc_id": "pqa_24996775",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "27000252",
+   "doc_id": "pqa_21340576",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16549689",
+   "doc_id": "pqa_19172353",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "27775900",
+   "doc_id": "pqa_18089628",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20332648",
+   "doc_id": "pqa_8911257",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "26083045",
+   "doc_id": "pqa_24702432",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22249231",
+   "doc_id": "pqa_25950151",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "15610230",
+   "doc_id": "pqa_20932773",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16714499",
+   "doc_id": "pqa_24033529",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "26131354",
+   "doc_id": "pqa_27776548",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "11399247",
+   "doc_id": "pqa_9286965",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21773654",
+   "doc_id": "pqa_21341137",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27639846",
+   "doc_id": "pqa_18627611",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16156045",
+   "doc_id": "pqa_15822648",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "26992854",
+   "doc_id": "pqa_21136565",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22249231",
+   "doc_id": "pqa_20157319",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "8969774",
+   "doc_id": "pqa_10480780",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20418186",
+   "doc_id": "pqa_24418003",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16915541",
+   "doc_id": "pqa_19088850",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20447891",
+   "doc_id": "pqa_22340386",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21918173",
+   "doc_id": "pqa_26305864",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23383382",
+   "doc_id": "pqa_17611963",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22542140",
+   "doc_id": "pqa_17675060",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "19457265",
+   "doc_id": "pqa_16620395",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16643228",
+   "doc_id": "pqa_11964584",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22227117",
+   "doc_id": "pqa_27452295",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20460939",
+   "doc_id": "pqa_22076434",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "25391818",
+   "doc_id": "pqa_21250975",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "11383816",
+   "doc_id": "pqa_15821665",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23910751",
+   "doc_id": "pqa_22366218",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21613637",
+   "doc_id": "pqa_22126543",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "19335892",
+   "doc_id": "pqa_15525880",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25904990",
+   "doc_id": "pqa_15520407",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "19284260",
+   "doc_id": "pqa_16148468",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "22773549",
+   "doc_id": "pqa_10861263",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25889216",
+   "doc_id": "pqa_27244271",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24330654",
+   "doc_id": "pqa_21736913",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "19890958",
+   "doc_id": "pqa_26456123",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20030815",
+   "doc_id": "pqa_25138264",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25745553",
+   "doc_id": "pqa_20410850",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "17245148",
+   "doc_id": "pqa_22349421",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "12113416",
+   "doc_id": "pqa_11485524",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "15768001",
+   "doc_id": "pqa_24794275",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "26444076",
+   "doc_id": "pqa_18073600",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27846150",
+   "doc_id": "pqa_22697187",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27316242",
+   "doc_id": "pqa_25655301",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16086749",
+   "doc_id": "pqa_27535603",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "24447093",
+   "doc_id": "pqa_24676227",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22403776",
+   "doc_id": "pqa_15531197",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22710971",
+   "doc_id": "pqa_10799250",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23709756",
+   "doc_id": "pqa_24227914",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "26256041",
+   "doc_id": "pqa_16325262",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "12667394",
+   "doc_id": "pqa_27855694",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16256447",
+   "doc_id": "pqa_11966495",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21067840",
+   "doc_id": "pqa_16516329",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24768802",
+   "doc_id": "pqa_16960659",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21088672",
+   "doc_id": "pqa_14573329",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16549689",
+   "doc_id": "pqa_16027327",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16634096",
+   "doc_id": "pqa_19117348",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "18689361",
+   "doc_id": "pqa_18443237",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24845607",
+   "doc_id": "pqa_21645218",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "24996256",
+   "doc_id": "pqa_25297967",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24023893",
+   "doc_id": "pqa_25048475",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "9783756",
+   "doc_id": "pqa_18270228",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "15709120",
+   "doc_id": "pqa_25059699",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "17179018",
+   "doc_id": "pqa_24549028",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "11112862",
+   "doc_id": "pqa_21464938",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "15105216",
+   "doc_id": "pqa_16133135",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25425494",
+   "doc_id": "pqa_20833762",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20500813",
+   "doc_id": "pqa_19513077",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23737493",
+   "doc_id": "pqa_16904088",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20528587",
+   "doc_id": "pqa_21338896",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27366777",
+   "doc_id": "pqa_15241245",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23275144",
+   "doc_id": "pqa_27565034",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25041367",
+   "doc_id": "pqa_22188517",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25921123",
+   "doc_id": "pqa_12705997",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "26823745",
+   "doc_id": "pqa_25895469",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "23538684",
+   "doc_id": "pqa_21888875",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25329318",
+   "doc_id": "pqa_18202171",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "12047839",
+   "doc_id": "pqa_21384248",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "20739160",
+   "doc_id": "pqa_26674159",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "18829979",
+   "doc_id": "pqa_12171971",
+   "old": "mediocre",
+   "new": "ground_truth"
+  },
+  {
+   "pubid": "14644867",
+   "doc_id": "pqa_22766105",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "27578135",
+   "doc_id": "pqa_21867844",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25289265",
+   "doc_id": "pqa_17255679",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "27000486",
+   "doc_id": "pqa_21804138",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "26228001",
+   "doc_id": "pqa_22421304",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "18592788",
+   "doc_id": "pqa_22357440",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "19331174",
+   "doc_id": "pqa_17094392",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23742260",
+   "doc_id": "pqa_24215395",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25269024",
+   "doc_id": "pqa_25666336",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "25833775",
+   "doc_id": "pqa_26063062",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16942433",
+   "doc_id": "pqa_25354696",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "17575088",
+   "doc_id": "pqa_20726285",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "18716485",
+   "doc_id": "pqa_23816540",
+   "old": "harmful",
+   "new": "harmful"
+  },
+  {
+   "pubid": "24020829",
+   "doc_id": "pqa_23291861",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16697268",
+   "doc_id": "pqa_11266276",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "19098312",
+   "doc_id": "pqa_20566666",
+   "old": "ground_truth",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23150684",
+   "doc_id": "pqa_27785922",
+   "old": "ground_truth",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "11728306",
+   "doc_id": "pqa_25544611",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16216124",
+   "doc_id": "pqa_16963342",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "14988572",
+   "doc_id": "pqa_12076861",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27494359",
+   "doc_id": "pqa_20004556",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23254405",
+   "doc_id": "pqa_11263603",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "18634160",
+   "doc_id": "pqa_21149499",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "22541006",
+   "doc_id": "pqa_24405788",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "10682873",
+   "doc_id": "pqa_24518747",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "21063242",
+   "doc_id": "pqa_27590616",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "11454011",
+   "doc_id": "pqa_12589967",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16792175",
+   "doc_id": "pqa_20810157",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "11584393",
+   "doc_id": "pqa_25443020",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27555294",
+   "doc_id": "pqa_17339155",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "17023723",
+   "doc_id": "pqa_11068076",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "16118368",
+   "doc_id": "pqa_23625133",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "23240005",
+   "doc_id": "pqa_27342408",
+   "old": "mediocre",
+   "new": "harmful"
+  },
+  {
+   "pubid": "25784101",
+   "doc_id": "pqa_19385008",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "17936157",
+   "doc_id": "pqa_23706945",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "27329548",
+   "doc_id": "pqa_20525206",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "16256447",
+   "doc_id": "pqa_10594396",
+   "old": "mediocre",
+   "new": "mediocre"
+  },
+  {
+   "pubid": "18313430",
+   "doc_id": "pqa_24974172",
+   "old": "mediocre",
+   "new": "mediocre"
+  }
+ ]
+}

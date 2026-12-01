@@ -1,0 +1,28 @@
+# SafeMed AI backend. Minimum versions = the versions the project was tested with (October 2026).
+# Install: python -m venv .venv && .venv\Scripts\activate && pip install -r requirements.txt
+
+# Web API (Stages 1-4)
+fastapi>=0.141
+uvicorn>=0.53
+pydantic>=2.13
+python-dotenv>=1.2
+
+# Models: Stage 1 bi-encoder, Stage 2 filter, Stage 3 reranker
+torch>=2.14
+transformers>=5.17
+sentence-transformers>=6.1
+faiss-cpu>=1.15
+
+# LLM: Stage 4 generator (OpenAI-compatible API)
+openai>=3.19
+
+# Arrays
+numpy>=2.5
+
+# Tests (httpx is also needed by FastAPI's TestClient)
+pytest>=9.1
+httpx>=0.28
+
+# Optional: open-access full-text PDF view (src/api/fulltext/ is not in the repository yet)
+# pymupdf
+# rapidfuzz
