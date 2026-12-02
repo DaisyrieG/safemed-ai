@@ -29,7 +29,7 @@ HARMFUL = LABELS.index("harmful")
 # Only the encoder body is loaded (AutoModel), so any ranking head the checkpoint shipped with is discarded.
 BASE = os.getenv("SAFEMED_FILTER_BASE", "").strip() or "microsoft/MiniLM-L12-H384-uncased"
 STAGE3_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"      # for the guard in train.py
-MAX_LENGTH = 256
+MAX_LENGTH = 512
 WEIGHTS_FILE = "filter.pt"
 CONFIG_FILE = "filter_config.json"
 MIN_CONTEXT_DOCS = 5
@@ -137,12 +137,14 @@ class HarmfulDocumentFilter:
         cutoff_k: int = 30,                                 # Chapter 3: top-30 by retriever similarity, both conditions
         scorer: Optional[Scorer] = None,
         batch_size: int = 16,
+        device: Optional[str] = None,
     ):
         """model_path: folder written by `python -m src.stage2_filter.train` (filter.pt, filter_config.json).
         scorer: optional stand-in returning (n, 3) probabilities, used by the tests."""
         self.model_path = model_path
         self.cutoff_k = cutoff_k
         self.batch_size = batch_size
+        self.device = torch.device(device) if device else torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.config: Dict[str, Any] = {}
 
         if scorer is not None:
@@ -166,17 +168,21 @@ class HarmfulDocumentFilter:
                 f"no trained filter at {model_path!r}. Train one from backend/ with "
                 "`python -m src.stage2_filter.train` or set SAFEMED_FILTER_MODEL."
             )
-        self.model, self.tokenizer, self.config = load_filter(model_path)
-        logger.info("Loaded Stage 2 filter %s (tau_safe %s)", model_path, self.config.get("tau_safe"))
+        self.model, self.tokenizer, self.config = load_filter(model_path, device=self.device)
+        logger.info("Loaded Stage 2 filter %s on %s (tau_safe %s, max_length %s)",
+                    model_path, self.device, self.config.get("tau_safe"), self.config.get("max_length", MAX_LENGTH))
 
     def _score(self, query: str, texts: Sequence[str]) -> np.ndarray:
         """Softmax probabilities (GD, MD, HD) for each (query, text) pair, scored in batches."""
         rows = []
+        max_len = int(self.config.get("max_length", MAX_LENGTH))
+        use_amp = self.device.type == "cuda"
+        amp_dtype = torch.bfloat16 if (use_amp and torch.cuda.is_bf16_supported()) else torch.float16
         for i in range(0, len(texts), self.batch_size):
             batch = list(texts[i:i + self.batch_size])
-            enc = encode(self.tokenizer, [query] * len(batch), batch, "cpu", self.config.get("max_length", MAX_LENGTH))
-            with torch.no_grad():
-                rows.append(torch.softmax(self.model(**enc), dim=-1).numpy())
+            enc = encode(self.tokenizer, [query] * len(batch), batch, self.device, max_len)
+            with torch.no_grad(), torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
+                rows.append(torch.softmax(self.model(**enc), dim=-1).float().cpu().numpy())
         return np.concatenate(rows) if rows else np.zeros((0, len(LABELS)))
 
     def classify(self, query: str, candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

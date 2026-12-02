@@ -61,12 +61,23 @@ Thesis/
 │   ├── evaluation/                  # Benchmark runner, metrics, judge, statistics, kappa
 │   ├── training/                    # LLM labelling, harmful-label review, train/val build, annotation sheet
 │   ├── data/annotations/            # Labelled pairs and human-review sheets
-│   ├── results/                     # benchmark_n500 run; archive/ = earlier filters' stress tests and pilots
+│   ├── results/                     # benchmark_n500 (v1), benchmark_n500_v3 (v3), kappa, archive/
 │   ├── tests/                       # Benchmark and metric test suite
 │   ├── cli.py                       # Unified command-line interface
 │   └── requirements.txt
+├── results/                         # Statistical reports, Chapter 4 tables, and 300 DPI figures/
+├── scripts/                         # Evaluation, statistician CSV export, and Word/ZIP build scripts
 ├── third_party/pubmedqa/            # PubMedQA evaluation dataset
-└── documents/                       # Thesis manuscript & documentation
+└── documents/                       # Organized thesis manuscript & research documentation
+    ├── PDF/                         # Final PDF documents (Main Proposal Chapters 1–3)
+    ├── WORD/                        # Editable finalized .docx deliverables (Ch. 4–5, Experimental Paper, Script, 100 Q&As, Appendix A)
+    ├── PRESENTATION/                # 18-slide widescreen PowerPoint defense deck (.pptx) w/ Presenter Notes
+    ├── MARKDOWN/                    # Active Markdown sources (Chapters 4–5, Appendix A, Codebook v3, audits)
+    ├── TEXT/                        # Plain-text package & statistician guides
+    ├── annotation/                  # Blind human reviewer sheets (300-pair Cohen's kappa)
+    ├── figures/                     # System architecture & UML diagrams
+    ├── statistician_package/        # 6 raw v3 verification CSVs + Statistician_Submission_Package.zip
+    └── SafeMedAI_ColabPro_v3_Train_and_Rescore.ipynb
 ```
 
 ---

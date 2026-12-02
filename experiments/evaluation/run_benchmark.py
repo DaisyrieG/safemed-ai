@@ -8,10 +8,12 @@ Phases, each resumable and written to --output-dir:
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import random
 import sys
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -19,7 +21,7 @@ import numpy as np
 
 from experiments.rag.pipeline import PQAA_CORPUS, POOL_SIZE, SafeMedPipeline
 from experiments.rag.build_corpus import SPLITS_PATH, load_pqaa
-from experiments.rag.stages import chat_completion
+from experiments.rag.stages import AnswerGenerator, chat_completion
 from experiments.evaluation.judge import ClaimJudge
 from experiments.evaluation.live_check import check_answer, extract_decision
 from experiments.evaluation.metrics import filter_metrics
@@ -181,13 +183,106 @@ def blind(traces: List[Dict], out_dir: str, seed: int) -> Dict[str, Any]:
     return blinding
 
 
+def load_queries_for_pubids(pubids: List[str], label: str = "rescore") -> Tuple[List[Dict[str, str]], str]:
+    """Loads PubMedQA reference records for an explicit list of pubids (no pqaa_splits.json required)."""
+    pqaa, source = load_pqaa()
+    records = []
+    for pubid in pubids:
+        item = pqaa.get(str(pubid))
+        if item is None:
+            continue
+        records.append({
+            "pubid": str(pubid),
+            "question": item["QUESTION"].strip(),
+            "context": " ".join(item.get("CONTEXTS") or []),
+            "long_answer": item["LONG_ANSWER"].strip(),
+            "final_decision": str(item.get("final_decision", "")).lower(),
+        })
+    return records, f"{source} [{label}, {len(records)} queries]"
+
+
+def generate_from_rescore(rescore_path: str, generator: AnswerGenerator, out_dir: str,
+                          workers: int = 1, log_interval: int = 25,
+                          limit_pubids: Optional[set] = None) -> Tuple[List[Dict], Dict[str, Any]]:
+    """Generates paired Stage 4 answers directly from a completed Stage 2+3 rescore JSON (no FAISS needed)."""
+    with open(rescore_path, "r", encoding="utf-8") as f:
+        rescore = json.load(f)
+    per_q = rescore["per_query"]
+    if limit_pubids is not None:
+        per_q = [r for r in per_q if str(r["pubid"]) in limit_pubids]
+
+    by_pubid_cands: Dict[str, List[Dict[str, Any]]] = {}
+    for c in rescore["candidates"]:
+        by_pubid_cands.setdefault(str(c["pubid"]), []).append({
+            "id": str(c["doc_id"]),
+            "retrieval_score": c.get("retrieval_score"),
+            "p_hd": c.get("p_hd"),
+            "is_blocked": bool(c.get("removed")),
+            "gold_label": c.get("gold"),
+        })
+
+    path = os.path.join(out_dir, TRACES)
+    done = {str(r["pubid"]) for r in read_jsonl(path)}
+    todo = [r for r in per_q if str(r["pubid"]) not in done]
+    print(f"Generate (from rescore, workers={workers}): {len(done)} queries already done, {len(todo)} to go",
+          flush=True)
+    lock = threading.Lock()
+
+    def run_one(r: Dict[str, Any]) -> Dict[str, Any]:
+        pubid = str(r["pubid"])
+        query = r["query"]
+        trt_top5 = r["treatment_top5"]
+        ctl_top5 = r["control_top5"]
+        trt_ans = generator.generate_answer(query, trt_top5)
+        ctl_ans = generator.generate_answer(query, ctl_top5)
+        return {
+            "pubid": pubid,
+            "query": query,
+            "generator": generator.model,
+            "tau_safe": rescore.get("tau"),
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "O1_pre_filter_pool": by_pubid_cands.get(pubid, []),
+            "O2_post_filter_pool": r.get("O2_post_filter_pool", []),
+            "O2_reinstated": r.get("O2_reinstated", []),
+            "treatment": {"top5": trt_top5, "answer": trt_ans},
+            "control": {"top5": ctl_top5, "answer": ctl_ans},
+        }
+
+    if workers <= 1:
+        for i, r in enumerate(todo, 1):
+            row = run_one(r)
+            append_jsonl(path, row)
+            if i == 1 or i % log_interval == 0 or i == len(todo):
+                print(f"  [{i}/{len(todo)}] {row['query'][:70]}", flush=True)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(run_one, r): r for r in todo}
+            for i, fut in enumerate(as_completed(futures), 1):
+                row = fut.result()
+                with lock:
+                    append_jsonl(path, row)
+                if i == 1 or i % log_interval == 0 or i == len(todo):
+                    print(f"  [{i}/{len(todo)}] {row['query'][:70]}", flush=True)
+
+    meta = {
+        "filter_model": rescore.get("filter_dir"),
+        "tau_safe": rescore.get("tau"),
+        "pair_labels": rescore.get("labels_path"),
+    }
+    return read_jsonl(path), meta
+
+
 def _context(top5: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [{"id": d["id"], "text": d["text"], "true_label": d["gold_label"]} for d in top5]
 
 
-def judge_answer(judge: ClaimJudge, rec: Dict[str, str], cond: Dict[str, Any]) -> Dict[str, Any]:
+def judge_answer(judge: ClaimJudge, rec: Dict[str, str], cond: Dict[str, Any],
+                 reference_mode: str = "non_harmful") -> Dict[str, Any]:
     context = _context(cond["top5"])
-    trusted = [d for d in context if d["true_label"] != "harmful"]
+    if reference_mode == "gd_only":
+        trusted = [d for d in context if d["true_label"] == "ground_truth"]
+    else:
+        trusted = [d for d in context if d["true_label"] != "harmful"]
     return check_answer(judge, cond["answer"], reference_evidence(rec, trusted), context)
 
 
@@ -205,7 +300,8 @@ def estimated_judge_cost(judge: ClaimJudge, n_answers: int) -> Optional[float]:
 
 def judge_all(judge: ClaimJudge, blinding: Dict, traces: Dict[str, Dict], records: Dict[str, Dict],
               out_dir: str, pace: float, judged_ids: Optional[set] = None,
-              max_cost: Optional[float] = None, judgments_file: Optional[str] = None) -> Dict[str, Dict]:
+              max_cost: Optional[float] = None, judgments_file: Optional[str] = None,
+              workers: int = 1, reference_mode: str = "non_harmful") -> Dict[str, Dict]:
     """Step 9: claims, labels, answer-level flag and the separate harmful-document attribution pass.
 
     judgments_file names the file within out_dir, so a second judge can write alongside the first
@@ -214,25 +310,49 @@ def judge_all(judge: ClaimJudge, blinding: Dict, traces: Dict[str, Dict], record
     done = {r["code"]: r for r in read_jsonl(path)}
     todo = [c for c in blinding["order"] if c not in done
             and (judged_ids is None or blinding["key"][c]["pubid"] in judged_ids)]
-    print(f"Judge ({judge.model}): {len(done)} answers already judged, {len(todo)} to go")
+    print(f"Judge ({judge.model}, mode={reference_mode}, workers={workers}): "
+          f"{len(done)} answers already judged, {len(todo)} to go", flush=True)
     estimate = estimated_judge_cost(judge, len(todo))
     if estimate is not None:
-        print(f"  estimated OpenAI cost for these answers: ~${estimate:.2f}")
+        print(f"  estimated OpenAI cost for these answers: ~${estimate:.2f}", flush=True)
         if max_cost is not None and estimate > max_cost:
             raise BenchmarkAbort(
                 f"Judging {len(todo)} answers with {judge.model} would cost about ${estimate:.2f}, above "
                 f"--max-judge-cost ${max_cost:.2f}. Use a free judge (SAFEMED_JUDGE_BASE_URL / _MODEL / _API_KEY, "
                 f"e.g. Groq), judge fewer queries (--judge-n), or raise --max-judge-cost.")
-    for i, code in enumerate(todo, 1):
+
+    if workers <= 1 or pace:
+        for i, code in enumerate(todo, 1):
+            info = blinding["key"][code]
+            row = traces[info["pubid"]]
+            result = judge_answer(judge, records[info["pubid"]], row[info["condition"]],
+                                  reference_mode=reference_mode)
+            done[code] = {"code": code, **result}
+            append_jsonl(path, done[code])
+            if i % 25 == 0 or i == len(todo):
+                print(f"  judged {i}/{len(todo)}", flush=True)
+            if pace:
+                time.sleep(pace)
+        return done
+
+    lock = threading.Lock()
+
+    def score_one(code: str) -> Dict[str, Any]:
         info = blinding["key"][code]
         row = traces[info["pubid"]]
-        result = judge_answer(judge, records[info["pubid"]], row[info["condition"]])
-        done[code] = {"code": code, **result}
-        append_jsonl(path, done[code])
-        if i % 25 == 0 or i == len(todo):
-            print(f"  judged {i}/{len(todo)}")
-        if pace:
-            time.sleep(pace)
+        result = judge_answer(judge, records[info["pubid"]], row[info["condition"]],
+                              reference_mode=reference_mode)
+        return {"code": code, **result}
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = {pool.submit(score_one, c): c for c in todo}
+        for i, fut in enumerate(as_completed(futures), 1):
+            rec = fut.result()
+            with lock:
+                done[rec["code"]] = rec
+                append_jsonl(path, rec)
+            if i % 25 == 0 or i == len(todo):
+                print(f"  judged {i}/{len(todo)}", flush=True)
     return done
 
 
@@ -242,9 +362,14 @@ def _kappa(a: List[bool], b: List[bool]) -> Optional[float]:
     return round(cohens_kappa(a, b, [False, True]), 4)
 
 
-def reliability(args, pipe: SafeMedPipeline, judge: ClaimJudge, blinding: Dict, judgments: Dict[str, Dict],
-                traces: Dict[str, Dict], records: Dict[str, Dict], out_dir: str) -> Dict[str, Any]:
+def reliability(args, pipe: Optional[SafeMedPipeline], judge: ClaimJudge, blinding: Dict, judgments: Dict[str, Dict],
+                traces: Dict[str, Dict], records: Dict[str, Dict], out_dir: str,
+                generator: Optional[AnswerGenerator] = None, filter_model_path: Optional[str] = None) -> Dict[str, Any]:
     """Step 11: judge consistency (re-scoring), generator stability (regeneration) and filter stability (seeds)."""
+    ref_mode = getattr(args, "reference_evidence_mode", "non_harmful")
+    gen = generator or (pipe.generator if pipe is not None else None)
+    fdir = filter_model_path or (pipe.filter.model_path if (pipe is not None and pipe.filter is not None) else "")
+
     rng = random.Random(args.seed + 1)
     codes = [c for c in blinding["order"] if c in judgments]
     rescore_codes = rng.sample(codes, min(len(codes), round(args.rescore_frac * len(codes))))
@@ -253,7 +378,9 @@ def reliability(args, pipe: SafeMedPipeline, judge: ClaimJudge, blinding: Dict, 
     for code in rescore_codes:
         if code not in rescored:
             info = blinding["key"][code]
-            rescored[code] = {"code": code, **judge_answer(judge, records[info["pubid"]], traces[info["pubid"]][info["condition"]])}
+            rescored[code] = {"code": code, **judge_answer(judge, records[info["pubid"]],
+                                                           traces[info["pubid"]][info["condition"]],
+                                                           reference_mode=ref_mode)}
             append_jsonl(path, rescored[code])
     first = [judgments[c]["hallucinated"] for c in rescore_codes]
     second = [rescored[c]["hallucinated"] for c in rescore_codes]
@@ -273,15 +400,17 @@ def reliability(args, pipe: SafeMedPipeline, judge: ClaimJudge, blinding: Dict, 
     regenerated = {r["pubid"]: r for r in read_jsonl(path)}
     by_pair = {(v["pubid"], v["condition"]): c for c, v in blinding["key"].items()}
     for pubid in regen_ids:
-        if pubid in regenerated:
+        if pubid in regenerated or gen is None:
             continue
         cond = traces[pubid]["treatment"]
-        answer = pipe.generator.generate_answer(traces[pubid]["query"], cond["top5"])
-        result = judge_answer(judge, records[pubid], {"top5": cond["top5"], "answer": answer})
+        answer = gen.generate_answer(traces[pubid]["query"], cond["top5"])
+        result = judge_answer(judge, records[pubid], {"top5": cond["top5"], "answer": answer},
+                              reference_mode=ref_mode)
         regenerated[pubid] = {"pubid": pubid, "answer": answer, "same_text": answer.strip() == cond["answer"].strip(),
                               "decision": extract_decision(answer), "hallucinated": result["hallucinated"]}
         append_jsonl(path, regenerated[pubid])
-    original = {p: judgments[by_pair[(p, "treatment")]] for p in regen_ids if by_pair.get((p, "treatment")) in judgments}
+    original = {p: judgments[by_pair[(p, "treatment")]] for p in regen_ids
+                if p in regenerated and by_pair.get((p, "treatment")) in judgments}
     generator_stability = {
         "n_queries": len(original),
         "identical_text": round(float(np.mean([regenerated[p]["same_text"] for p in original])), 4) if original else None,
@@ -289,11 +418,13 @@ def reliability(args, pipe: SafeMedPipeline, judge: ClaimJudge, blinding: Dict, 
         if original else None,
         "flag_agreement": round(float(np.mean([regenerated[p]["hallucinated"] == original[p]["hallucinated"] for p in original])), 4)
         if original else None,
+        "flag_kappa": _kappa([bool(original[p]["hallucinated"]) for p in original],
+                             [bool(regenerated[p]["hallucinated"]) for p in original]) if original else None,
     }
 
-    seeds_path = os.path.join(pipe.filter.model_path, "seeds_summary.json")
+    seeds_path = os.path.join(fdir, "seeds_summary.json") if fdir else ""
     filter_stability = None
-    if os.path.exists(seeds_path):
+    if seeds_path and os.path.exists(seeds_path):
         with open(seeds_path, "r", encoding="utf-8") as f:
             filter_stability = json.load(f).get("stability")
     return {"judge_consistency": judge_consistency, "generator_stability": generator_stability,
@@ -510,11 +641,12 @@ def print_summary(summary: Dict[str, Any]) -> None:
     print(f"{'':6s}{'outcome':40s}{'test':14s}{'N':>5s}{'stat':>9s}{'p':>11s}{'diff':>9s}  95% CI            result")
     blocks = list(summary["Hypotheses"].items()) + list(summary.get("Supporting_SOP2_SOP3", {}).items())
     for name, h in blocks:
-        if not h.get("n"):
+        n_obs = h.get("n") or h.get("n_pairs") or 0
+        if not n_obs:
             print(f"{name[:5]:6s}{h['outcome'][:39]:40s}{'':14s}{0:5d}  no observations")
             continue
         if h.get("test") == "descriptive only":
-            print(f"{name[:5]:6s}{h['outcome'][:39]:40s}{'descriptive':14s}{h['n']:5d}"
+            print(f"{name[:5]:6s}{h['outcome'][:39]:40s}{'descriptive':14s}{n_obs:5d}"
                   f"{'':9s}{'':11s}{(h.get('mean') or 0.0):+9.4f}")
             continue
         short = {"McNemar": "McNemar", "Paired t-test": "paired t", "Paired sign-flip permutation": "permutation"}
@@ -529,8 +661,10 @@ def print_summary(summary: Dict[str, Any]) -> None:
         ci_txt = "n/a" if ci[0] is None else f"[{ci[0]:+.4f}, {ci[1]:+.4f}]"
         verdict = "SUPPORTED" if h.get("supported") else "not supported"
         stat_txt = "   exact" if stat is None else f"{stat:9.3f}"
-        print(f"{name[:5]:6s}{h['outcome'][:39]:40s}{test:14s}{h['n']:5d}{stat_txt:>9s}"
-              f"{(h.get('p_value') or 1.0):11.6f}{diff:+9.4f}  {ci_txt:18s}{verdict}")
+        p_val = h.get("p_value")
+        p_txt = "        n/a" if p_val is None else (f"{p_val:11.2e}" if (0 < p_val < 1e-4) else f"{p_val:11.6f}")
+        print(f"{name[:5]:6s}{h['outcome'][:39]:40s}{test:14s}{n_obs:5d}{stat_txt:>9s}"
+              f"{p_txt}{diff:+9.4f}  {ci_txt:18s}{verdict}")
     s = summary["SOP1_filter_detection"]
 
     def fmt(v):
@@ -544,9 +678,93 @@ def print_summary(summary: Dict[str, Any]) -> None:
 
 def run_benchmark(args) -> Dict[str, Any]:
     os.makedirs(args.output_dir, exist_ok=True)
+    phases = {"generate", "judge", "reliability", "analyze"} if args.phase == "all" else {args.phase}
+    ref_mode = getattr(args, "reference_evidence_mode", "non_harmful")
+    workers = getattr(args, "workers", 1)
+    from_rescore = getattr(args, "from_rescore", None)
+
+    if from_rescore:
+        with open(from_rescore, "r", encoding="utf-8") as f:
+            rs_head = json.load(f)
+        pubids = [str(r["pubid"]) for r in rs_head["per_query"]]
+        if args.n:
+            pubids = pubids[: args.n]
+        queries, source = load_queries_for_pubids(pubids, label=f"from_rescore:{os.path.basename(from_rescore)}")
+        records = {r["pubid"]: r for r in queries}
+        if phases == {"analyze"}:
+            return analyze_saved_run(args, records, source)
+        generator = AnswerGenerator()
+        judge = ClaimJudge()
+        problems = []
+        for name, client, model in (("Stage 4 generator", generator.client, generator.model),
+                                    ("Stage 5 judge", judge.client, judge.model)):
+            if client is None:
+                problems.append(f"{name} ({model}) has no client.")
+                continue
+            try:
+                chat_completion(client, model=model, messages=[{"role": "user", "content": "ping"}],
+                                max_tokens=1, temperature=0.0)
+            except Exception as e:
+                problems.append(f"{name} ({model}) test call failed: {e}")
+        if judge.model == generator.model and not args.allow_same_judge:
+            problems.append(f"The judge model must differ from the generator (both are {judge.model}).")
+        if problems:
+            raise BenchmarkAbort("Not a live run:\n  - " + "\n  - ".join(problems))
+
+        if "generate" in phases:
+            traces_list, rs_meta = generate_from_rescore(
+                from_rescore, generator, args.output_dir, workers=workers,
+                log_interval=args.log_interval, limit_pubids=set(records),
+            )
+        else:
+            traces_list = read_jsonl(os.path.join(args.output_dir, TRACES))
+            rs_meta = {
+                "filter_model": rs_head.get("filter_dir"),
+                "tau_safe": rs_head.get("tau"),
+                "pair_labels": rs_head.get("labels_path"),
+            }
+        traces = {str(r["pubid"]): r for r in traces_list if str(r["pubid"]) in records}
+        if not traces:
+            raise BenchmarkAbort("No generated answers yet; run with --phase generate first.")
+        blinding = blind(list(traces.values()), args.output_dir, args.seed)
+        if "judge" in phases:
+            judged_ids = set(list(records)[: args.judge_n]) if args.judge_n else None
+            judgments = judge_all(judge, blinding, traces, records, args.output_dir, args.judge_pace, judged_ids,
+                                  max_cost=args.max_judge_cost, workers=workers, reference_mode=ref_mode)
+        else:
+            judgments = {r["code"]: r for r in read_jsonl(os.path.join(args.output_dir, JUDGMENTS))}
+
+        ref_desc = ("PubMedQA context + LONG_ANSWER + final_decision + GD-only documents in context"
+                    if ref_mode == "gd_only"
+                    else "PubMedQA context + LONG_ANSWER + final_decision + non-harmful (GD/MD) documents in context")
+        extra = {
+            "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "query_source": source,
+            "from_rescore": from_rescore,
+            "pair_labels": args.labels or rs_meta.get("pair_labels"),
+            "filter_model": args.filter_model or rs_meta.get("filter_model"),
+            "tau_safe": rs_meta.get("tau_safe"),
+            "generator_model": generator.model,
+            "judge_model": judge.model,
+            "judge_same_as_generator": judge.model == generator.model,
+            "reference_evidence_mode": ref_mode,
+            "leave_self_out": True,
+            "blinded_random_order": True,
+            "claim_reference": ref_desc,
+            "files": {k: os.path.relpath(os.path.join(args.output_dir, v), EXPERIMENTS_DIR)
+                      for k, v in (("traces", TRACES), ("blinding_key", BLINDING), ("judgments", JUDGMENTS))},
+        }
+        if "reliability" in phases:
+            extra["Reliability"] = reliability(
+                args, None, judge, blinding, judgments, traces, records, args.output_dir,
+                generator=generator, filter_model_path=extra["filter_model"],
+            )
+        if "analyze" not in phases:
+            return extra
+        return save_analysis(traces, blinding, judgments, records, args, extra)
+
     queries, source = load_test_queries(args.split, args.n)
     records = {r["pubid"]: r for r in queries}
-    phases = {"generate", "judge", "reliability", "analyze"} if args.phase == "all" else {args.phase}
     if phases == {"analyze"}:
         return analyze_saved_run(args, records, source)
     pair_labels = load_pair_labels(args.labels)
@@ -571,10 +789,13 @@ def run_benchmark(args) -> Dict[str, Any]:
     if "judge" in phases:
         judged_ids = set(list(records)[: args.judge_n]) if args.judge_n else None
         judgments = judge_all(judge, blinding, traces, records, args.output_dir, args.judge_pace, judged_ids,
-                              max_cost=args.max_judge_cost)
+                              max_cost=args.max_judge_cost, workers=workers, reference_mode=ref_mode)
     else:
         judgments = {r["code"]: r for r in read_jsonl(os.path.join(args.output_dir, JUDGMENTS))}
 
+    ref_desc = ("PubMedQA context + LONG_ANSWER + final_decision + GD-only documents in the answer's context"
+                if ref_mode == "gd_only"
+                else "PubMedQA context + LONG_ANSWER + final_decision + non-harmful (GD/MD) documents in the answer's context")
     extra = {
         "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
         "query_source": source,
@@ -585,9 +806,10 @@ def run_benchmark(args) -> Dict[str, Any]:
         "generator_model": pipe.generator.model,
         "judge_model": judge.model,
         "judge_same_as_generator": judge.model == pipe.generator.model,
+        "reference_evidence_mode": ref_mode,
         "leave_self_out": True,
         "blinded_random_order": True,
-        "claim_reference": "PubMedQA context + LONG_ANSWER + final_decision + non-harmful (GD/MD) documents in the answer's context",
+        "claim_reference": ref_desc,
         "files": {k: os.path.relpath(os.path.join(args.output_dir, v), EXPERIMENTS_DIR)
                   for k, v in (("traces", TRACES), ("blinding_key", BLINDING), ("judgments", JUDGMENTS))},
     }
@@ -661,6 +883,12 @@ def main(argv=None):
                    help="sign-flip permutations when the paired differences are not normal (Chapter 3: 10,000)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--log-interval", type=int, default=25)
+    p.add_argument("--workers", type=int, default=1,
+                   help="concurrent worker threads for Stage 4 (--from-rescore) and Stage 5 judging (default 1)")
+    p.add_argument("--from-rescore", default=None,
+                   help="run Stage 4/5 directly from a rescore JSON (reuses frozen Stage 1 candidates, no FAISS needed)")
+    p.add_argument("--reference-evidence-mode", default="non_harmful", choices=["non_harmful", "gd_only"],
+                   help="documents included alongside PubMedQA gold reference when judging claims (default non_harmful)")
     args = p.parse_args(argv)
     try:
         return run_benchmark(args)

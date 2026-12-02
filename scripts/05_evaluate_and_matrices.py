@@ -72,7 +72,8 @@ def heatmap(matrix, row_labels, col_labels, title, subtitle, out_name, cmap="Blu
     fig, ax = plt.subplots(figsize=(1.9 * len(col_labels) + 2.4, 1.5 * len(row_labels) + 2.0))
     ax.imshow(shade, cmap=cmap, aspect="auto")
 
-    cut = shade.max() * 0.6 if shade.max() else 1.0
+    lo, hi = float(shade.min()), float(shade.max())
+    cut = lo + (hi - lo) * 0.55 if hi > lo else 1.0
     for i in range(m.shape[0]):
         for j in range(m.shape[1]):
             ax.text(j, i, "{:,}".format(int(m[i, j])), ha="center", va="center", fontsize=13,
@@ -115,7 +116,7 @@ def mcnemar_figure(block, name, out_name):
     p = block.get("p_value", block.get("p"))
     sub = "discordant b={}, c={}".format(b, c)
     if isinstance(p, float):
-        sub += "   p = {:.4f}".format(p)
+        sub += "   p < 0.0001 ({:.2e})".format(p) if p < 1e-4 else "   p = {:.4f}".format(p)
     heatmap([[a, b], [c, d]],
             ["control 1", "control 0"], ["treatment 1", "treatment 0"],
             name + " paired contingency", sub, out_name, cmap="Purples")
@@ -123,7 +124,107 @@ def mcnemar_figure(block, name, out_name):
 
 # ---------------------------------------------------------------- tables
 
-def chapter4_tables(runs, primary):
+def _exact_p(h):
+    p = h.get("p_value", h.get("p"))
+    chi2_val = h.get("chi2")
+    if (p is None or p == 0.0) and isinstance(chi2_val, (int, float)) and chi2_val > 0:
+        try:
+            from scipy.stats import chi2 as _chi2
+            return float(_chi2.sf(chi2_val, 1))
+        except Exception:
+            pass
+    return p
+
+
+def _fmt_p(p):
+    if p is None:
+        return "n/a"
+    if isinstance(p, float):
+        return "< 0.0001 ({:.2e})".format(p) if p < 1e-4 else "{:.4f}".format(p)
+    return str(p)
+
+
+def _normalize_eval_report(raw):
+    """Normalizes run_benchmark.py evaluation_results.json into the RQ1/RQ2/RQ3 shape used by chapter4_tables."""
+    if raw is None or "RQ1_filter_detection" in raw:
+        return raw
+    sop1 = raw.get("SOP1_filter_detection", {})
+    ci = sop1.get("ci95_query_bootstrap", {})
+    hyps = raw.get("Hypotheses", {})
+    per_q = raw.get("per_query", [])
+
+    def _counts_from_per_query(c_key, t_key, judged_only=True):
+        if not per_q:
+            return None
+        rows = [r for r in per_q if (not judged_only or (r.get("judged_control") and r.get("judged_treatment")))]
+        if not rows:
+            return None
+        a = sum(1 for r in rows if r.get(c_key) and r.get(t_key))
+        b = sum(1 for r in rows if r.get(c_key) and not r.get(t_key))
+        c = sum(1 for r in rows if not r.get(c_key) and r.get(t_key))
+        d = sum(1 for r in rows if not r.get(c_key) and not r.get(t_key))
+        return a, b, c, d
+
+    def _bin(h, pq_keys=None, judged_only=True):
+        n = int(h.get("n", 0) or 0)
+        b = int(h.get("b", 0) or 0)
+        c = int(h.get("c", 0) or 0)
+        a = h.get("a")
+        d = h.get("d")
+        if (a is None or d is None) and pq_keys is not None:
+            got = _counts_from_per_query(pq_keys[0], pq_keys[1], judged_only=judged_only)
+            if got is not None:
+                a, b, c, d = got
+        if a is None or d is None:
+            rc = h.get("rate_control")
+            if isinstance(rc, (int, float)) and n > 0:
+                a = max(0, int(round(rc * n)) - b)
+                d = max(0, n - a - b - c)
+            else:
+                a, d = 0, 0
+        return {
+            "n": n,
+            "rate_control": h.get("rate_control"),
+            "rate_treatment": h.get("rate_treatment"),
+            "a_both1": int(a),
+            "b_control1_treatment0": int(b),
+            "c_control0_treatment1": int(c),
+            "d_both0": int(d),
+            "method": h.get("method", ""),
+            "p_value": _exact_p(h),
+        }
+
+    h3 = hyps.get("H3", {})
+    return {
+        "tau": raw.get("tau_safe"),
+        "RQ1_filter_detection": {
+            "confusion_matrix": sop1.get("confusion_matrix", {}),
+            "metrics": {
+                "TPR": {"value": sop1.get("TPR_Recall"), "ci_95": ci.get("TPR_Recall")},
+                "FPR": {"value": sop1.get("FPR"), "ci_95": ci.get("FPR")},
+                "Precision": {"value": sop1.get("Precision"), "ci_95": ci.get("Precision")},
+                "F1": {"value": sop1.get("F1_score"), "ci_95": ci.get("F1_score")},
+                "AUROC": {"value": sop1.get("AUROC")},
+                "PR_AUC": {"value": sop1.get("PR_AUC")},
+            },
+        },
+        "RQ2_binary_outcomes": {
+            "H1_hallucination_rate": _bin(hyps.get("H1", {}), ("hallucinated_control", "hallucinated_treatment"), True),
+            "H2_hd_induced_hallucination_rate": _bin(hyps.get("H2a", {}), ("hd_induced_control", "hd_induced_treatment"), True),
+            "H2_answer_accuracy": _bin(hyps.get("H2b", {}), ("correct_control", "correct_treatment"), True),
+        },
+        "RQ3_context_composition": {
+            "H3_hd_at_top5": {
+                "mean_control": h3.get("mean_control"),
+                "mean_treatment": h3.get("mean_treatment"),
+                "p_value": h3.get("p_value"),
+            },
+            "H4_hit_at_5": _bin(hyps.get("H4", {}), ("hit_at5_control", "hit_at5_treatment"), False),
+        },
+    }
+
+
+def chapter4_tables(runs, primary, v3_full=None):
     L = ["# Chapter 4 tables", "",
          "Generated by `scripts/05_evaluate_and_matrices.py` from the statistical reports.",
          "Every value is computed; nothing here is entered by hand.", ""]
@@ -147,18 +248,19 @@ def chapter4_tables(runs, primary):
             cm = r["RQ1_filter_detection"]["confusion_matrix"]
             L.append("| {} | {} | {} | {} | {} |".format(name, cm["TP"], cm["FP"], cm["FN"], cm["TN"]))
 
-    if primary:
-        L += ["", "## RQ2 paired outcomes (McNemar)", "",
-              "| Outcome | n | Control | Treatment | a | b | c | d | Method | p |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
-        for key, label in (("H1_hallucination_rate", "H1 Hallucination Rate"),
-                           ("H2_hd_induced_hallucination_rate", "H2 HD-induced"),
-                           ("H2_answer_accuracy", "H2 Answer Accuracy")):
-            h = primary["RQ2_binary_outcomes"][key]
-            L.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
-                label, h["n"], fmt(h["rate_control"]), fmt(h["rate_treatment"]),
-                h["a_both1"], h["b_control1_treatment0"], h["c_control0_treatment1"],
-                h["d_both0"], h.get("method", ""), fmt(h.get("p_value"))))
+    for heading, rep in (("RQ2 paired outcomes (McNemar) — Codebook v3 Primary Run (N = 500)", v3_full),):
+        if rep:
+            L += ["", f"## {heading}", "",
+                  "| Outcome | n | Control | Treatment | a | b | c | d | Method | p |",
+                  "|---|---|---|---|---|---|---|---|---|---|"]
+            for key, label in (("H1_hallucination_rate", "H1 Hallucination Rate"),
+                               ("H2_hd_induced_hallucination_rate", "H2a HD-Induced Hallucination"),
+                               ("H2_answer_accuracy", "H2b Answer Accuracy")):
+                h = rep["RQ2_binary_outcomes"][key]
+                L.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+                    label, h["n"], fmt(h["rate_control"]), fmt(h["rate_treatment"]),
+                    h["a_both1"], h["b_control1_treatment0"], h["c_control0_treatment1"],
+                    h["d_both0"], h.get("method", ""), _fmt_p(h.get("p_value"))))
 
     L += ["", "## RQ3 final context composition", "",
           "| Filter | HD@Top-5 control | HD@Top-5 treatment | p | Hit@5 control | Hit@5 treatment | p |",
@@ -172,8 +274,8 @@ def chapter4_tables(runs, primary):
         h4 = r.get("H4_hit_at_5") or rq3.get("H4_hit_at_5", {})
         L.append("| {} | {} | {} | {} | {} | {} | {} |".format(
             name, fmt(h3.get("mean_control")), fmt(h3.get("mean_treatment")),
-            fmt(h3.get("p_value", h3.get("p"))), fmt(h4.get("rate_control")),
-            fmt(h4.get("rate_treatment")), fmt(h4.get("p_value", h4.get("p")))))
+            _fmt_p(h3.get("p_value", h3.get("p"))), fmt(h4.get("rate_control")),
+            fmt(h4.get("rate_treatment")), _fmt_p(h4.get("p_value", h4.get("p")))))
 
     return "\n".join(L) + "\n"
 
@@ -185,10 +287,17 @@ def main():
     ap.add_argument("--rescore", default=os.path.join(ROOT, "results", "rescore_statistics.json"))
     ap.add_argument("--biomed",
                     default=os.path.join(ROOT, "results", "rescore_biomed_seed44_statistics.json"))
+    ap.add_argument("--v3-rescore", default=os.path.join(ROOT, "results", "rescore_v3_biomed_statistics.json"),
+                    help="optional Codebook v3 rescore statistics JSON")
+    ap.add_argument("--v3-full", default=os.path.join(ROOT, "experiments", "results", "benchmark_n500_v3",
+                                                      "evaluation_results.json"),
+                    help="optional Codebook v3 full N=500 evaluation_results.json")
     args = ap.parse_args()
 
     primary, rescore, biomed = load(args.primary), load(args.rescore), load(args.biomed)
-    if primary is None and rescore is None:
+    v3_rescore = load(args.v3_rescore)
+    v3_full = _normalize_eval_report(load(args.v3_full))
+    if primary is None and rescore is None and v3_full is None:
         sys.exit("No statistical report found. Run the benchmark or the rescore first.")
 
     log("figures:")
@@ -222,15 +331,38 @@ def main():
     else:
         log("  (biomedical rescore not present yet - rerun this script when it lands)")
 
+    v3_for_rq1 = v3_full or v3_rescore
+    if v3_for_rq1:
+        rq1_figure(v3_for_rq1, "Codebook v3 BiomedBERT, tau " + str(v3_for_rq1.get("tau")),
+                   "rq1_confusion_v3.png")
+        matrices["v3_biomedical"] = v3_for_rq1["RQ1_filter_detection"]["confusion_matrix"]
+        v3_h4 = (v3_for_rq1.get("H4_hit_at_5")
+                 or v3_for_rq1.get("RQ3_context_composition", {}).get("H4_hit_at_5"))
+        if v3_h4:
+            mcnemar_figure(v3_h4, "H4 Hit@5 (Codebook v3)", "mcnemar_h4_v3.png")
+    if v3_full:
+        for key, label, out in (
+                ("H1_hallucination_rate", "H1 Hallucination Rate (v3)", "mcnemar_h1_v3.png"),
+                ("H2_hd_induced_hallucination_rate", "H2 HD-induced (v3)", "mcnemar_h2_hdihr_v3.png"),
+                ("H2_answer_accuracy", "H2 Answer Accuracy (v3)", "mcnemar_h2_accuracy_v3.png")):
+            blk = v3_full["RQ2_binary_outcomes"][key]
+            mcnemar_figure(blk, label, out)
+            matrices[f"{key}_v3"] = {k: blk[k] for k in
+                                     ("a_both1", "b_control1_treatment0", "c_control0_treatment1", "d_both0")}
+
     out_json = os.path.join(ROOT, "results", "confusion_matrices.json")
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(matrices, f, indent=2)
     log("\n  wrote " + os.path.relpath(out_json, ROOT))
 
-    runs = [("Primary", primary), ("Retrained", rescore), ("Biomedical", biomed)]
+    runs = []
+    if v3_for_rq1:
+        runs.append(("BiomedBERT (Codebook v3, τ=0.32)", v3_for_rq1))
+    else:
+        runs = [("Primary", primary), ("Retrained", rescore), ("Biomedical", biomed)]
     out_md = os.path.join(ROOT, "results", "chapter4_tables.md")
     with open(out_md, "w", encoding="utf-8") as f:
-        f.write(chapter4_tables(runs, primary))
+        f.write(chapter4_tables(runs, primary, v3_full=v3_full))
     log("  wrote " + os.path.relpath(out_md, ROOT))
 
 

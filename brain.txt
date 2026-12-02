@@ -485,5 +485,472 @@ trusts a group that volunteers the instability before being asked.
   [ ] Memorise 9.5
 
 ================================================================================
+PART 10 — CODEBOOK V3 COLAB PRO RE-RUN LOG (LIVE MILESTONES)
+================================================================================
+
+Started: 2026-12-01 18:40 (preserving the frozen v1 run intact alongside v3).
+
+10.1  CODE & NOTEBOOK MILESTONE (2026-12-01 18:52)
+  - Upgraded backend/src/stage2_filter/filter.py (MAX_LENGTH 256 -> 512, CUDA GPU + AMP)
+    and train.py (10% warmup + linear decay, grad clipping, bf16/fp16 AMP,
+    --class-weighting sqrt/inverse/none, --seeds multi-seed + seeds_summary.json).
+  - Fixed experiments/relabel_all.py (loads full 14-rule Annotation_Codebook_v3.md,
+    handles list-format pqaa_corpus.json, adds --split gpt300 and --export).
+  - Fixed experiments/rescore_current_filter.py (--labels parity for BOTH Control
+    and Treatment Top-5, fallback text loading, Top-5 trace export).
+  - Added seed=42 determinism in generator.py & judge.py, plus --from-rescore,
+    concurrent --workers, and --reference-evidence-mode {non_harmful,gd_only} in
+    experiments/evaluation/run_benchmark.py and v3 tables/figures in
+    scripts/05_evaluate_and_matrices.py.
+  - Verified: 53 unit tests passed (including 8 new tests in test_v3_pipeline.py).
+  - Uploaded self-contained Colab Pro notebook + 60-file safemed_repo_bundle.zip
+    to Google Drive MyDrive/SAFEMED_V3/ (Colab ID: 1cr5a9rSqimT1hKGfVgqE6bSIWOP1vhtv).
+
+10.2  PHASE 2A MILESTONE — val_v3 & gpt300 RELABELLED (2026-12-01 19:20)
+  Cell 1 (setup + unit tests) and Cell 2 (val + gpt300 under full Codebook v3)
+  completed on Colab (Tesla T4).
+
+  val_v3.jsonl (N = 5,000 validation pairs, full 14-rule Codebook v3):
+    ground_truth (GD) :   386  ( 7.72%)   [was 565 / 11.30% under v1; did NOT collapse]
+    harmful      (HD) : 1,941  (38.82%)   [was  46 /  0.92% under v1 -> 42x increase]
+    mediocre     (MD) : 2,673  (53.46%)   [was 4,389 / 87.78% under v1]
+  gpt300_annotation_key_v3.json exported for apples-to-apples v3 human kappa.
+
+  Next: Cell 3 (relabel train 27,750 pairs) -> Cell 4 (train 3 BiomedBERT seeds at
+  512 tokens + Gate 1 validation-only scorecard).
+
+10.3  PAUSED AT CELL 3 — API CREDIT EXHAUSTED (2026-12-01 19:32)
+  - OpenAI balance reached $0.01 after Cell 2; remaining v3 re-run (~$16.20:
+    train ~$2.78, test ~$2.50, Stage 4+5 ~$10.88) paused.
+  - Free-tier APIs (Groq/Gemini) and local models (Qwen 2.5-7B: 0.053 HD vs
+    0.330 for gpt-4o-mini) ruled out for relabelling/judging due to daily RPD
+    caps and instrument confounding.
+  - Value already banked in Google Drive MyDrive/SAFEMED_V3/:
+      1. val_v3.jsonl (5,000 real validation pairs under full 14-rule v3):
+         upgrades the 200-pair codebook pilot by 25x (0.92% -> 38.82% HD, 42.2x).
+      2. gpt300_annotation_key_v3.json (300 pairs under v3): enables apples-to-
+         apples v3-vs-v3 Cohen's kappa once Reviewer A and B return sheets.
+  - Immediate priority pivoted back to tonight's 23:30 paper submission (TODO.md
+    Part B) and Wednesday Dec 3 defense prep; Colab Pro notebook remains ready
+    to resume from Cell 3 if ~$16.20 OpenAI credit is added later.
+
+10.4  PHASE 2B MILESTONE — train_v3.jsonl COMPLETED (2026-12-01 21:30)
+  User topped up $5 and ran Cell 3 (spent $5.78 total -> -$0.78 balance, since
+  full 14-rule Annotation_Codebook_v3.md is ~1,831 tokens -> ~$0.00023/pair).
+
+  train_v3.jsonl (N = 25,549 of 27,750 pairs = 92.1% complete, saved to Drive):
+    ground_truth (GD) :  1,776  ( 6.95%)   [matches val_v3:  7.72%]
+    harmful      (HD) : 10,017  (39.21%)   [matches val_v3: 38.82%; 33.6x v1's 298]
+    mediocre     (MD) : 13,756  (53.84%)   [matches val_v3: 53.46%]
+
+  Distribution parity between train_v3 and val_v3 is virtually identical (<0.8%
+  shift across all three classes). Ready for FREE Cell 4 (3-seed BiomedBERT
+  512-token training on A100/L4 GPU + Gate 1 validation scorecard) before
+  deciding on any further OpenAI top-up.
+
+10.5  PHASE 3 MILESTONE — GATE 1 PASSED! SEED 42 FROZEN (2026-12-02 02:32)
+  Trained BiomedBERT-base (512 tokens, class_weighting=sqrt, bs=8 grad_accum=4,
+  lr=2e-5, 3 epochs) on train_v3.jsonl (25,549 pairs) on Colab T4 (121.5m).
+  Epoch progression on val_v3.jsonl (5,000 pairs):
+    epoch 1: train loss 0.6119 | val F1 0.7441 at tau 0.31 | AUROC 0.8678 PR-AUC 0.7780
+    epoch 2: train loss 0.3734 | val F1 0.7576 at tau 0.32 | AUROC 0.8808 PR-AUC 0.8026  <- KEPT
+    epoch 3: train loss 0.2308 | val F1 0.7523 at tau 0.29 | AUROC 0.8779 PR-AUC 0.7950
+
+  GATE 1 SCORECARD (VALIDATION ONLY — TEST SET NOT YET TOUCHED):
+    Frozen winning seed : 42  |  FROZEN tau_safe = 0.32
+    TPR (Recall)        : 0.8140  (TP=1,580 / 1,941 HD)
+    Precision           : 0.7085  (FP=650)
+    FPR                 : 0.2125  (TN=2,409)
+    Harmful F1          : 0.7576  (vs 0.0418 best v1 BiomedBERT, 0.4552 Mock Defense target)
+    AUROC               : 0.8808  (vs 0.7306 best v1 BiomedBERT, 0.8151 Mock Defense target)
+    PR-AUC              : 0.8026  (vs 0.0165 best v1 BiomedBERT, 0.4676 Mock Defense target)
+  VERDICT: STRONG PASS. Saved to MyDrive/SAFEMED_V3/filter_v3_biomed_seed42 and
+  copied to MyDrive/SAFEMED_V3/filter_v3_biomed.
+
+10.6  SEED 44 COMPLETED ON LOCAL RTX 4060 (2026-12-02 03:23, 27.5 min!)
+  Created Python 3.12 CUDA .venv (torch 2.14.1+cu126, RTX 4060 bf16) and trained
+  Seed 44 with identical hyperparameters (bs=4 grad_accum=8, effective bs=32):
+    epoch 1: train loss 0.6016 | val F1 0.7489 at tau 0.33 | AUROC 0.8683 PR-AUC 0.7787
+    epoch 2: train loss 0.3573 | val F1 0.7506 at tau 0.21 | AUROC 0.8754 PR-AUC 0.7970
+    epoch 3: train loss 0.2215 | val F1 0.7565 at tau 0.15 | AUROC 0.8795 PR-AUC 0.8012  <- KEPT
+
+  Seed 44 Validation Scorecard (val_v3.jsonl, N=5,000):
+    FROZEN tau_safe = 0.15 | TPR 0.8429 (TP=1,636) | Prec 0.6862 (FP=748) | FPR 0.2445
+    Harmful F1 = 0.7565 | AUROC = 0.8795 | PR-AUC = 0.8012
+    (vs Seed 42: F1 0.7576, AUROC 0.8808, PR-AUC 0.8026 -> <0.0014 spread!)
+  Saved locally to backend/models/filter_v3_biomed_seed44 and uploaded to
+  MyDrive/SAFEMED_V3/filter_v3_biomed_seed44.
+
+10.7  ALL 3 SEEDS COMPLETED & FROZEN — FULL GATE 1 SCORECARD (2026-12-02 03:25)
+  Seed 43 also completed on Colab T4; all 3 seeds (42, 43, 44) saved in
+  MyDrive/SAFEMED_V3/ and 3-seed seeds_summary.json updated in filter_v3_biomed/:
+    seed 42 (WINNER): ep 2 | tau 0.32 | TPR 0.8140 | FPR 0.2125 | Prec 0.7085 | F1 0.7576 | AUROC 0.8808 | PR-AUC 0.8026
+    seed 43         : ep 3 | tau 0.31 | TPR 0.7975 | FPR 0.2037 | Prec 0.7130 | F1 0.7529 | AUROC 0.8761 | PR-AUC 0.7953
+    seed 44         : ep 3 | tau 0.15 | TPR 0.8429 | FPR 0.2445 | Prec 0.6862 | F1 0.7565 | AUROC 0.8795 | PR-AUC 0.8012
+    Mean (SD)       : TPR 0.8181 (0.0229) | FPR 0.2202 (0.0215) | Prec 0.7026 (0.0143)
+                      F1 0.7557 (0.0025) | AUROC 0.8788 (0.0024) | PR-AUC 0.7997 (0.0039)
+  Frozen model ready in MyDrive/SAFEMED_V3/filter_v3_biomed (Seed 42, tau_safe = 0.32).
+
+  Next: Top up OpenAI (~$7.50-$8 for Cell 5 Gate 2, or ~$20 for Cell 5+6) and run
+  Cell 5 (relabel test 25k + GPU rescore -> Gate 2: RQ1, H3, H4) — no need to
+  re-run Cell 4!
+
+10.8  PHASE 4 MILESTONE — GATE 2 PASSED! H3 & H4 SIGNIFICANT (2026-12-02 04:34)
+  Cell 5 completed on Colab: relabelled all 25,000 frozen test candidates under
+  full 14-rule Codebook v3 (pqaa_test_labels_v3.jsonl) and rescored Stage 2 +
+  Stage 3 with frozen Seed 42 (tau_safe = 0.32, 512 tokens) -> rescore_v3_biomed.json
+  and rescore_v3_biomed_statistics.json saved in MyDrive/SAFEMED_V3/.
+
+  Test Candidate Labels (N = 25,000 across 500 frozen test queries):
+    ground_truth (GD) :    308 ( 1.23%) | removed:   200 (64.94%) | mean p_hd 0.5403 (med 0.635)
+    harmful      (HD) :  6,465 (25.86%) | removed: 4,702 (72.73%) | mean p_hd 0.5947 (med 0.694)
+    mediocre     (MD) : 18,227 (72.91%) | removed: 2,340 (12.84%) | mean p_hd 0.1169 (med 0.021)
+
+  RQ1 — UNSEEN TEST FILTER DETECTION (N = 25,000, frozen tau = 0.32):
+    Confusion : TP=4,702  FP=2,540 (200 GD + 2,340 MD)  FN=1,763  TN=15,995
+    TPR       : 0.7273  [0.7058, 0.7481]   (was 0.0000 in v1!)
+    FPR       : 0.1370  [0.1245, 0.1502]
+    Precision : 0.6493  [0.6261, 0.6724]   (was 0.0000 in v1!)
+    Harmful F1: 0.6861  [0.6681, 0.7037]   (was 0.0000 in v1!)
+    AUROC     : 0.8928                     (higher than val 0.8808; was 0.6140 in v1!)
+    PR-AUC    : 0.7369                     (was 0.0134 in v1 -> 55x higher!)
+    Descriptive: 7,242 removed (472/500 queries), 14 reinstatements (5 queries),
+                 454/500 queries (90.8%) changed Top-5 (was 11/500 = 2.2% in v1!).
+
+  H3 — HD@Top-5 (DECISIVELY SUPPORTED):
+    Control   : 0.4848 (SD 0.3083) [1,212/2,500 slots; 433/500 = 86.6% exposed]
+                (Stage 3 reranker still concentrated HD 1.87x: 25.86% -> 48.48%!)
+    Treatment : 0.1888 (SD 0.2135) [  472/2,500 slots; 281/500 = 56.2% exposed]
+    Difference: +0.2960 (SD 0.2781), 95% CI [0.2716, 0.3208] (-61.1% relative!)
+    Improved / worsened: 351 / 17 (156/433 = 36.0% completely cleared of HD!)
+    Paired sign-flip permutation (10,000 flips, Shapiro-Wilk p=2.93e-14):
+      p < 0.0001 (0.000000) -> STRONGLY SUPPORTED.
+
+  H4 — Hit@5 / GD@Top-5 (TWO-SIDED SIGNIFICANT DIFFERENCE — RETENTION TRADE-OFF):
+    Control   : 0.2360 (118/500 queries; 173 GD slots)
+    Treatment : 0.1300 ( 65/500 queries;  94 GD slots)
+    McNemar   : b=55, c=2 (a=63, d=380), chi2=47.4386, p=5.68e-12, diff=0.1060 [0.078, 0.136]
+    Mechanism : All 55/55 Hit@5 losses had their Control Top-5 GD directly flagged
+                by Stage 2 (GD median p_hd=0.635 vs HD 0.694 vs MD 0.021), because
+                both GD and HD are on-topic, claim-bearing abstracts while MD is
+                off-topic, and Stage 2 gates only on P(HD) >= 0.32 without P(GD).
+                Critical safety-vs-retention trade-off finding for Chapters 4-5!
+
+  CRITICAL PRE-CELL-6 CHECK (REFERENCE_MODE):
+    Control Top-5 slots   : 173 GD (6.9%) | 1,115 MD (44.6%) | 1,212 HD (48.5%)
+    Treatment Top-5 slots :  94 GD (3.8%) | 1,934 MD (77.4%) |   472 HD (18.9%)
+    Notebook Cell 1 currently has REFERENCE_MODE = "gd_only", whereas frozen v1
+    used "non_harmful" (GD + MD). Under "gd_only", 77.4% of Treatment Top-5 (MD)
+    would be excluded from reference evidence and penalised as UNSUPPORTED,
+    potentially confounding H1! Recommend switching REFERENCE_MODE = "non_harmful"
+    before running Cell 6 for exact v1 protocol parity and valid H1 evaluation.
+
+  Next: Switch REFERENCE_MODE = "non_harmful" in Cell 6 (or Cell 1), then run
+  Cell 6 (1,000 binary-only generations + 1,000 blinded gpt-4o judgments +
+  reliability checks, ~USD 11.65) -> H1, H2a, H2b!
+
+10.9  PHASE 5 MILESTONE — FULL V3 BENCHMARK COMPLETE! H1, H2a, H3, H4 SUPPORTED (2026-12-02 10:00)
+  Cell 6 completed on Colab: 500 queries (1,000 binary-only gpt-4o-mini answers,
+  0 "Decision: maybe", seed=42) + 1,000 blinded gpt-4o judgments (mode=non_harmful,
+  exact v1 parity) + reliability checks saved to MyDrive/SAFEMED_V3/benchmark_n500_v3/.
+
+  COMPLETE N = 500 HYPOTHESIS SCORECARD (Codebook v3, frozen Seed 42 tau = 0.32):
+    H1  Hallucination Rate (CONFIRMATORY) : Control 0.6840 -> Treatment 0.4780
+        diff = +0.2060 [-30.1% rel], 95% CI [+0.1540, +0.2600]
+        McNemar b=154, c=51, chi2=50.7512, p = 1.05e-12  -> SUPPORTED!
+    H2a HD-Induced Hallucination Rate     : Control 0.5220 -> Treatment 0.2060
+        diff = +0.3160 [-60.5% rel], 95% CI [+0.2680, +0.3640]
+        McNemar b=178, c=20, chi2=124.4899, p = 6.58e-29 -> SUPPORTED!
+    H2b Answer Accuracy (binary-only)     : Control 0.5160 -> Treatment 0.3320
+        diff = +0.1840 (opposite direction), 95% CI [+0.1460, +0.2240]
+        McNemar b=106, c=14, chi2=69.0083, p = 9.81e-17  -> NOT SUPPORTED (H2 PARTIAL)
+        Breakdown: yes acc 0.5179 -> 0.3095 | no acc 0.4800 -> 0.7600!
+        Decisions: Control 259 yes / 241 no | Treatment 153 yes / 347 no (0 maybe).
+        (95% of test queries have gold="yes"; removing GD via GTRL=64.81% left
+        Treatment with mostly MD, so grounded binary generator defaulted to "no".)
+    H3  HD@Top-5                          : Control 0.4848 -> Treatment 0.1888
+        diff = +0.2960 [-61.1% rel], 95% CI [+0.2720, +0.3204]
+        10,000-flip permutation p = 0.0001               -> SUPPORTED!
+    H4  GD@Top-5 / Hit@5 (two-sided)      : Control 0.2360 -> Treatment 0.1300
+        diff = +0.1060 [-10.6 pts retention drop], 95% CI [+0.0780, +0.1340]
+        McNemar b=55, c=2, chi2=47.4386, p = 5.68e-12    -> SUPPORTED (trade-off)!
+
+  SUPPORTING METRICS (N = 500):
+    Unsupported-Claim Rate (UCR)          : Control 0.2659 -> Treatment 0.1297
+        diff = +0.1363 [-51.2% rel], 95% CI [+0.1088, +0.1635], p = 0.0001 -> SUPPORTED!
+    HD density in 30-doc reranker pool    : Control 0.3074 -> Treatment 0.1291
+        diff = +0.1783 [-58.0% rel], 95% CI [+0.1650, +0.1919], p = 0.0001 -> SUPPORTED!
+    Ground-Truth Retention Loss (GTRL)    : 0.6481 (n = 152 queries with >=1 GD in pool)
+
+  SOP1 (RQ1, N = 25,000 unseen test candidates):
+    TPR 0.7273 [0.7058, 0.7481] | FPR 0.1370 [0.1243, 0.1502]
+    Precision 0.6493 [0.6259, 0.6726] | F1 0.6861 [0.6682, 0.7037]
+    AUROC 0.8928 | PR-AUC 0.7369 | TP=4,702 FP=2,540 FN=1,763 TN=15,995
+
+  RELIABILITY:
+    Judge self-consistency (n=50) : agreement 0.9400, kappa = 0.8804 (>= 0.80 PASS),
+                                    mean abs UCR diff = 0.0244
+    Generator stability (n=20)    : decision agreement 0.9000, flag agreement 0.8000,
+                                    flag kappa = 0.5833, identical text 0.1000
+    Filter stability (3 seeds)    : F1 0.7557 (SD 0.0025), AUROC 0.8788 (SD 0.0024)
+
+  NOTE ON print_summary DISPLAY QUIRK:
+    run_benchmark.py line 664 printed p = 1.000000 for chi2 >= 47 because
+    `(h.get('p_value') or 1.0)` treats rounded 0.0 as falsy! The saved JSON
+    correctly records p_value = 0.0, significant = true, supported = true.
+    Exact two-tailed p-values: H1 1.05e-12, H2a 6.58e-29, H2b 9.81e-17, H4 5.68e-12.
+
+  Next: Run Cell 7 to build side-by-side v1 vs v3 Chapter 4 tables and 300 DPI
+  figures + download safemed_v3_results_bundle.zip, then update Chapters 4-5
+  and defense slides!
+
+10.10  PHASE 6 MILESTONE — ARTIFACTS IMPORTED, FIGURES & TABLES REBUILT (2026-12-02 10:10)
+  Extracted safemed_v3_results_bundle.zip (17 files) into repo with zero edits
+  to frozen v1 benchmark_n500/:
+    - experiments/results/benchmark_n500_v3/ (all 6 full N=500 traces, blinding,
+      1,000 gpt-4o judgments, reliability rescore/regen, evaluation_results.json)
+    - experiments/data/annotations/gpt300_annotation_key_v3.json
+    - results/rescore_v3_biomed_statistics.json, v3_filter_config.json,
+      v3_seeds_summary.json, chapter4_tables.md, confusion_matrices.json
+    - results/figures/{rq1_confusion,mcnemar_h1,mcnemar_h2_hdihr,
+      mcnemar_h2_accuracy,mcnemar_h4}_v3.png (300 DPI, alongside untouched v1 PNGs)
+
+  Fixed three post-Cell-7 reporting bugs and rebuilt all 14 figures + tables:
+    1. scripts/05_evaluate_and_matrices.py: derived exact McNemar a/d counts from
+       per_query (H1: a=188 b=154 c=51 d=107; H2a: a=83 b=178 c=20 d=219;
+       H2b: a=152 b=106 c=14 d=228; H4: a=63 b=55 c=2 d=380), computed exact
+       scientific-notation p-values from chi2, and fixed heatmap min-max text
+       contrast so low-count cells are dark text on light background.
+    2. experiments/evaluation/run_benchmark.py: fixed print_summary() so p=0.0
+       never displays as 1.000000 and continuous supporting metrics display N=500.
+    3. Verified: pytest experiments/tests/test_v3_pipeline.py -> 8 passed, 0 failed.
+
+  Remaining before Wednesday Dec 3 defense:
+    - Update Chapters 4-5 (Thesis_Chapters_4-5_Final.md / Word doc) with side-by-
+      side v1 + v3 tables, figures, and mechanistic discussion.
+    - When Reviewer A & B return their 300-pair sheets, score Cohen's kappa
+      against both gpt300_annotation_key.json (v1) and gpt300_annotation_key_v3.json.
+    - Complete Chapters 1-3 quick fixes (brain.txt Part 9.6) & finalize defense deck.
+
+10.11  GITHUB SYNC — PULLED 9 TEAMMATE COMMITS (159a2ad..8617ce6, 2026-12-02 10:15)
+  Clean fast-forward pull of origin/main (zero conflicts; all local v3 benchmark
+  files and enhanced 05_evaluate_and_matrices.py preserved and tables/figures rebuilt).
+
+  Key new items pulled from GitHub:
+    1. Completed 300-pair human label validation (experiments/results/kappa_document_labels.json,
+       documents/annotation/reviewer_labels_300pairs.csv):
+         - model_v3 vs Reviewer A : kappa = 0.2107 [0.1476, 0.2767] (po=0.517)
+         - model_v3 vs Reviewer B : kappa = 0.2971 [0.2267, 0.3722] (po=0.587)
+         - Reviewer A vs B        : kappa = 0.5919 [0.4725, 0.6978] (po=0.870)
+         - model_v1 vs A / B      : kappa = 0.0709 / 0.0678 (criterion >= 0.80 NOT met)
+         - Notably, when model_v3 calls a doc HD, reviewers agree 96.5% (A) / 98.3% (B)
+           of the time (high HD precision; humans labelled even more docs HD: 252 & 235 vs 115).
+    2. Rewritten manuscript aligned to Chapters 1-3:
+         - documents/Chapters_4-5_Aligned_to_Ch1-3.md (currently covers up through
+           Gate 2 H3/H4 + human kappa; does NOT yet include our brand-new Cell 6
+           full N=500 H1/H2a/H2b/UCR results!)
+         - documents/Appendix_A_Completed.md, documents/Wilcoxon_Tables_6a_6b.md,
+           documents/Ch4-5_Number_Corrections_n200_to_N500.md,
+           documents/[TW2] Main Document - Group 7.pdf.
+
+  Next: Update documents/Chapters_4-5_Aligned_to_Ch1-3.md and Appendix_A_Completed.md
+  with our completed Cell 6 N=500 v3 results (H1, H2a, H2b, UCR, Reranker HD density,
+  judge kappa 0.8804) and push our updates so the whole team has them!
+
+10.12  MANUSCRIPT, APPENDIX A & STATISTICIAN PACKAGE COMPLETED (2026-12-02 10:23)
+  All three publication/submission deliverables completed and cross-verified:
+    1. documents/Chapters_4-5_Aligned_to_Ch1-3.md:
+       - Removed stale PROVISIONAL banner and stale Chapter 5 human-validation
+         text; preserved Sections 4.1-4.5 v1 primary run intact.
+       - Upgraded Section 4.6.8 (Tables 19a, 19b, 20) and 4.6.9 (Table 21) with
+         complete N=500 Codebook v3 Stage 4 & Stage 5 results (H1, H2a, H2b, H3,
+         H4, UCR, Reranker-Pool HD Density, GTRL, both McNemar & Wilcoxon Pratt,
+         and v3 reliability checks).
+       - Rewrote Chapter 5 (5.1 Summary, 5.2 Conclusions, 5.3 Recommendations)
+         synthesizing v1 + v3 + completed human label validation (kappa 0.21/0.30).
+    2. documents/Appendix_A_Completed.md:
+       - Updated Table 9 Step 10 (human label validation) and Table 10b with full
+         benchmark_n500_v3 Stage 4/5 logs, exact outcomes, reliability, and
+         statistician archive references.
+    3. Statistician Submission Package (scripts/06_export_statistician_package.py):
+       - documents/Statistical_Analysis_Report_for_Statistician.md (formal report
+         with SPSS/R verification commands and sign-off certification block).
+       - documents/statistician_package/ (7 tidy CSVs: 01 v1 paired N=500,
+         02 v3 paired N=500, 03 v3 filter candidates N=25,000, 04 human label
+         validation N=300, 05 v3 judge rescore N=50, 06 v3 generator regen N=20,
+         07 master summary of all 14 paired statistical tests across v1 & v3).
+       - Confirmed 14/14 agreement across McNemar, Wilcoxon (Pratt), and 10,000-
+         flip sign-flip permutation tests.
+
+  Next: Review/convert markdown files to Word/PDF if needed, commit & push to
+  GitHub so teammates have the complete v3 package, and finalize Wednesday defense
+  slides/Q&A!
+
+10.13  MASTER DEFENSE & STATISTICIAN DELIVERABLES PACKAGE COMPLETED (2026-12-02 10:47)
+  Built complete shareable master folder SafeMedAI_Final_Deliverables/ containing
+  all editable APA-formatted Microsoft Word (.docx) documents, embedded 300 DPI
+  figures, and the complete Statistician Submission ZIP:
+    - SafeMedAI_Final_Deliverables/Statistician_Submission_Package.zip
+      (1.27 MB, 38 files across 6 labeled folders: report .docx/.md, 7 raw CSVs,
+       JSON outputs, 14 300-DPI PNGs, 3 reproducibility scripts, protocol docs)
+    - SafeMedAI_Final_Deliverables/Final_Experimental_Research_Paper.docx
+      (complete experimental research paper + 4 embedded 300-DPI figures + 30 refs)
+    - SafeMedAI_Final_Deliverables/Chapter_4_Final.docx
+      (complete Ch. 4 v1 + v3, Tables 3-21, human kappa, 7 embedded 300-DPI figures)
+    - SafeMedAI_Final_Deliverables/Chapter_5_Final.docx
+      (complete Ch. 5 Summary, Conclusions, Recommendations)
+    - SafeMedAI_Final_Deliverables/Research_Presentation_Script.docx
+      (6-section defense speaking guide, ~16 min, 4-presenter split, slide cues)
+    - SafeMedAI_Final_Deliverables/Research_Defense_100_QA.docx
+      (100 thesis-specific Q&As Q1..Q100 across 10 categories + follow-up responses)
+    - SafeMedAI_Final_Deliverables/Supporting_Documents/:
+      Appendix_A_Protocol_and_Experiment_Paper.docx (w/ Table 7 stratified p-values),
+      Statistical_Analysis_Report_for_Statistician.docx,
+      Document_Status_and_QA_Audit.docx (clear Finalized vs. Pending register).
+    - Generators saved in scripts/build_{deliverables_lib,core_research_docs,
+      presentation_script,100_qa,statistician_zip}.py + qa_bank_part{1,2}.py.
+
+  Next: Ready for team review, statistician sign-off, optional GitHub push, and
+  Wednesday Dec 3 defense!
+
+10.14  REPOSITORY CLEANUP, DOCUMENT ORGANIZATION & GITHUB SYNC (2026-12-02 11:16)
+  Cleaned up obsolete/duplicate drafts and organized all documentation by format:
+    - Removed temporary/obsolete items: documents/Just check this/ (preserving
+      rescore_v3_biomed.json -> results/rescore_v3_biomed.json),
+      safemed_v3_results_bundle.zip, BRAIN_MEMORY.md, manuscript_sync_summary.md,
+      old Thesis_Chapters_4-5_{Draft,Final,SUBMISSION}.md, Protocol_Sheet_Completed.md,
+      Human_Validation_Status.md, TODO.md, documents/chapter4_tables.md,
+      SafeMedAI_Retrain_Filter_Colab.ipynb, and 2 superseded Nov 26/27 draft PDFs.
+    - Organized documents/ cleanly by format:
+        documents/PDF/       (SafeMedAI_Main_Document_Chapters_1-3_Group7.pdf)
+        documents/WORD/      (all 8 finalized editable .docx deliverables)
+        documents/MARKDOWN/  (all 10 active .md documentation files)
+        documents/TEXT/      (README_MASTER_PACKAGE.txt, README_Statistician_Guide.txt)
+        documents/statistician_package/ (7 raw CSVs + Statistician_Submission_Package.zip)
+        documents/annotation/, documents/figures/, SafeMedAI_ColabPro_v3_Train_and_Rescore.ipynb.
+    - Updated path references in experiments/relabel_all.py, scripts/06_export_statistician_package.py,
+      scripts/build_*.py, README.md, and .gitignore.
+    - Verified: 61/61 Python files compile cleanly; 53/53 unit tests pass;
+      05_evaluate_and_matrices.py, 06_export_statistician_package.py,
+      build_statistician_zip.py, and kappa_document_labels.py all pass.
+
+10.15  OPTION B STRICT CODEBOOK V3 MANUSCRIPT & DELIVERABLES REWRITE (2026-12-02 11:45)
+  Per approved plan (v3_primary_rewrite_plan.md, Option B for both manuscript
+  and Statistician Package), aligned every deliverable exclusively to the
+  Chapter 3-compliant Codebook v3 N=500 primary study (frozen BiomedBERT Seed 42,
+  512 tokens, tau=0.32; binary-only gpt-4o-mini; blinded gpt-4o non_harmful mode),
+  where H1 (p=1.05e-12), H2a (p=6.58e-29), H3 (p=0.0001), H4 (p=5.68e-12, trade-off),
+  UCR (p=0.0001), Reranker-Pool HD Density (p=0.0001), and H2b-No (p=0.0156) are
+  SUPPORTED, while honestly disclosing H2b overall (0.5160 -> 0.3320, H2 partial),
+  GTRL (0.6481), human label validation (kappa 0.2107 / 0.2971 vs Model v3;
+  inter-human 0.5919; 96.5% / 98.3% HD precision), and uncollected judge adjudication.
+  Raw experiments/results/benchmark_n500/ archive preserved untouched on disk.
+    - Rewrote 4 core Markdown docs (Chapters_4-5_Aligned_to_Ch1-3.md,
+      Appendix_A_Completed.md, Statistical_Analysis_Report_for_Statistician.md,
+      Wilcoxon_Tables_6a_6b.md) and rebuilt results/chapter4_tables.md (v3 primary).
+    - Rebuilt 6 clean Codebook v3 CSVs in documents/statistician_package/
+      (01_paired_query_outcomes_v3_n500.csv .. 06_summary_statistical_tests_v3.csv;
+      pure v3 columns in 03_human_label_validation_n300.csv) via updated
+      scripts/06_export_statistician_package.py.
+    - Rebuilt all 8 editable .docx deliverables in documents/WORD/ (Chapter 4 w/ 5
+      v3 300-DPI PNGs, Chapter 5, Final Experimental Research Paper w/ 5 v3 PNGs,
+      Appendix A, Statistician Report, QA Audit, Presentation Script [6/6 sections,
+      ~15 min], 100 Defense Q&As [Q1..Q100 contiguous]).
+    - Rebuilt documents/statistician_package/Statistician_Submission_Package.zip
+      (830,366 bytes, 27 files: strictly 6 v3 CSVs, 5 v3 300-DPI PNGs, 6 v3 JSONs,
+      report .docx/.md, 3 scripts, protocol docs) + updated TEXT guides & README.md.
+    - QA & Verification: 0 stray v1 hits across all 8 .docx + 4 core .md files;
+      0 raw markdown leaks; ZIP testzip() is None; 65/65 Python files compile;
+      53/53 unit tests pass; committed and pushed to origin/main.
+
+10.16  SUBMISSION-READY PUP THESIS CHAPTER 4 REWRITE (2026-12-02 12:20)
+  Thoroughly reconstructed Chapter 4 ONLY (RESULTS AND DISCUSSION) modeled on
+  the formatting, structure, and academic tone of Group13_FinalDefenseManuscript.pdf
+  and cross-checked verbatim against SafeMedAI_Main_Document_Chapters_1-3_Group7.pdf:
+    - Saved to documents/WORD/Chapter_4_Results_and_Discussion_Final.docx
+      (34 double-spaced PUP pages, Letter, Left 1.5 in / Top-Right-Bottom 1.0 in,
+       Arial 11 pt justified w/ 0.5 in first-line indent, centered bold 12 pt
+       CHAPTER 4 / RESULTS AND DISCUSSION header, ~8,579 words [7,550 body prose],
+       11 sequential tables [Tables 3-11 incl. 6a/6b & 8a/8b] matching Ch 1-3 List
+       of Tables & Appendix A, 6 publication-grade 300-DPI thesis figures [Figures
+       9-14] continuing sequentially after Ch 3 Figure 8).
+    - Reconciled BioMedBERT/BiomedBERT transparently with Chapters 1-3: verified
+      BiomedBERT was NOT mentioned in Chapters 1-3 (which specified Stage 2
+      architecturally as a fine-tuned 3-class cross-encoder while fixing
+      all-MiniLM-L6-v2, MS MARCO MiniLM, and GPT-4o-mini for Stages 1, 3, and 4),
+      and documented BiomedBERT explicitly as the concrete Stage 2 cross-encoder
+      instantiation (512 tokens, Seeds 42-44, frozen Seed 42 tau = 0.32).
+    - Reproducible scripts & figures added: scripts/generate_chapter4_figures.py,
+      scripts/build_chapter4_thesis.py, results/figures/chapter4_thesis/fig09..fig14.png.
+    - Verified visually via Word-to-PDF rendering (zero split words/numbers, zero
+      orphan table headers, true Word superscripts, 0 markdown/v1 leaks, 100% raw
+      JSON/CSV numerical verification). Note: documents/WORD/Chapter_4_Final.docx
+      was open/locked in Word so the rewritten chapter was saved separately as
+      Chapter_4_Results_and_Discussion_Final.docx.
+
+10.17  SUBMISSION-READY CHAPTER 5 & EXPERIMENTAL RESEARCH PAPER (2026-12-02 12:43)
+  Assessed resources/context as ample to deliver BOTH documents at full academic
+  standard (Chapter 5 prioritized and verified first, then Experimental Research
+  Paper built and verified):
+    - documents/WORD/Chapter_5_Final.docx (46,443 B, 12 double-spaced PUP pages,
+      ~2,834 words, Arial 11 pt, Left 1.5 in / Top-Right-Bottom 1.0 in, matching
+      Group13_FinalDefenseManuscript.pdf Ch. 5 aesthetic):
+        Summary of the Study, Summary of Findings (5 numbered items mapped 1-to-1
+        to SOP 1, SOP 2a/2b, SOP 2c, SOP 3, and Quality/Reliability Audits),
+        Conclusions (5 evidence-anchored items), and Recommendations (6 actionable
+        items). Built by scripts/build_chapter5_thesis.py.
+    - documents/WORD/Experimental_Research_Paper.docx (956,293 B, 18 pages,
+      ~5,646 words, 1.5-spaced IMRaD academic manuscript, Arial 11 pt):
+        Title/Authors, Abstract & Keywords, 1. Introduction, 2. Related Work,
+        3. Methodology & Experimental Setup, 4. Experimental Results, 5. Discussion,
+        6. Conclusion & Future Work, 29 verified APA 7th References, 8 crisp intact
+        tables (Tables 1-8), and 5 embedded 300-DPI figures (Figures 1-5). Built by
+        scripts/build_experimental_research_paper.py.
+    - Programmatic + Word-to-PDF visual verification passed on BOTH documents:
+      0 markdown leaks, 0 raw caret exponents, 0 missing verified numbers, true
+      Word superscripts, zero split table words/orphan headers, 100% consistency
+      across Chapters 1-5.
+
+10.18  DEFENSE PRESENTATION AUDIT, SLIDE-BY-SLIDE SCRIPT & POWERPOINT DECK (2026-12-02 13:02)
+  Audited prior 6-section presentation script, identified 5 concrete defense gaps
+  (bundled slide cues, Objectives/SOP repetition, BiomedBERT Ch. 1-3 framing slip,
+  internal dev labels/uncited refs, omitted uncollected human claim adjudication &
+  minor rounding drift), and rebuilt a fully synchronized 7-section / 18-slide
+  defense suite from a single source of truth (scripts/presentation_content_data.py):
+    - documents/WORD/Research_Presentation_Script.docx (59,787 B, ~6,679 words):
+      Diagnostic audit table, improved 7-section / 18-slide outline & 4-presenter
+      pacing plan (~15.5 min), structured Slide Title / Slide Content / Verbatim
+      Script / Panel Emphasis cards for all 18 slides, and a plain-English
+      technical & statistical glossary for non-CS panelists. Built by
+      scripts/build_presentation_script.py.
+    - documents/SafeMedAI_Thesis_Defense_Presentation.pptx (~1.23 MB, 18 slides,
+      16:9 widescreen): Navy/teal academic design, custom vector 5-stage Control
+      vs. Treatment pipeline diagram, color-coded SOP & Master Verdict tables,
+      all 6 embedded 300-DPI thesis charts (fig09..fig14), and full verbatim
+      scripts + panel emphasis embedded in PowerPoint Presenter Notes (18/18).
+      Built by scripts/build_presentation_pptx.py (python-pptx 1.0.2).
+    - Visually audited 18/18 rendered slides via PowerPoint-to-PDF export: zero
+      clipped text, zero overlapping shapes, 100% numerical alignment with
+      Chapters 1-5.
+
+10.19  FINAL REPO CLEANUP & GITHUB SYNCHRONIZATION (2026-12-02 13:09)
+  Verified repository cleanliness before pushing all newly finalized defense
+  deliverables to origin/main:
+    - Ignored reference-only Group 13 PDF (documents/Group13_FinalDefenseManuscript.pdf)
+      and ~$*.ppt / ~$*.pptx lock files in .gitignore so another group's thesis
+      stays local and is never pushed to Group 7's repository.
+    - Deduplicated documents/WORD/ cleanly: promoted the 34-page PUP-formatted
+      Chapter 4 to canonical documents/WORD/Chapter_4_Final.docx (removing
+      Chapter_4_Results_and_Discussion_Final.docx) and kept canonical
+      documents/WORD/Experimental_Research_Paper.docx (removing superseded
+      Final_Experimental_Research_Paper.docx).
+    - Organized PowerPoint deck neatly into
+      documents/PRESENTATION/SafeMedAI_Thesis_Defense_Presentation.pptx and
+      updated README.md, build_chapter4_thesis.py, build_presentation_pptx.py,
+      and build_statistician_zip.py / README_MASTER_PACKAGE.txt.
+    - Verified all Python files compile cleanly, Statistician ZIP integrity
+      intact, and pushed cleanly to origin/main.
+
+================================================================================
 END
 ================================================================================

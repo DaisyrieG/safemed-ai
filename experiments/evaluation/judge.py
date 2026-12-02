@@ -127,9 +127,13 @@ class ClaimJudge:
         self.client, self.init_error = (client, None) if client is not None else make_client(key, self.base_url)
         self._use_schema = True
         self.reasoning_effort = os.getenv("SAFEMED_JUDGE_REASONING_EFFORT", "").strip() or None
+        raw_seed = os.getenv("SAFEMED_JUDGE_SEED", "42").strip().lower()
+        self.seed: Optional[int] = None if raw_seed in ("", "none", "null") else int(raw_seed)
 
     def _ask(self, prompt: str, schema: Optional[Dict] = None) -> str:
         kwargs = dict(model=self.model, messages=[{"role": "user", "content": prompt}], temperature=0.0)
+        if self.seed is not None:
+            kwargs["seed"] = self.seed
         if self.reasoning_effort:
             kwargs["reasoning_effort"] = self.reasoning_effort
         if schema and self._use_schema:

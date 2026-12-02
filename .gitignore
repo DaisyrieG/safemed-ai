@@ -22,11 +22,17 @@ frontend/dist/
 .env
 .env.local
 
-# IDE & OS files
+# IDE & OS / Office lock files
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+~$*.doc
+~$*.docx
+~$*.ppt
+~$*.pptx
+SafeMedAI_Final_Deliverables/
+documents/Group13_FinalDefenseManuscript.pdf
 
 # Raw datasets (PubMedQA pqa_artificial is too large for GitHub; download locally)
 backend/data/raw/*
@@ -54,3 +60,23 @@ models/
 backend/models/
 experiments/models/
 
+brain.txt
+# --- v3 retraining bulk artefacts (backed up on Google Drive MyDrive/SAFEMED_V3/) ---
+# Bulk relabelled corpora (40-50 MB each); regenerate with relabel_all.py or pull from Drive.
+backend/data/filter_training/train_v3.jsonl
+backend/data/filter_training/val_v3.jsonl
+safemed_v3_results_bundle.zip
+
+# --- Push guards, restored 2 Dec 2026 ---
+# Model weights must never be committed: a single filter.pt is ~418 MB and
+# GitHub hard-rejects any blob over 100 MB, which fails the whole push.
+# The directory rules above miss copies that land outside models/.
+*.pt
+*.safetensors
+
+# Scratch/staging folder used for the Colab v3 round trip. Everything of
+# record was migrated out in 8b97a50 (annotation key -> experiments/data/
+# annotations/, rescore results -> results/). What remains is four 418 MB
+# checkpoints, a 114 MB nested copy of this repo, and the bulk relabelled
+# corpora. All of it is in the Google Drive bundle.
+documents/Just check this/

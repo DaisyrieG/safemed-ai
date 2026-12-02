@@ -5,35 +5,31 @@ Every value is computed; nothing here is entered by hand.
 
 ## RQ1 filter detection on 25,000 test candidates
 
-| Metric | Primary | Retrained | Biomedical |
-|---|---|---|---|
-| TPR | 0.0000 [0.0000, 0.0000] | 0.0714 [0.0118, 0.1410] | 0.0952 [0.0244, 0.1977] |
-| FPR | 0.0008 [0.0004, 0.0013] | 0.0130 [0.0091, 0.0174] | 0.0123 [0.0086, 0.0168] |
-| Precision | 0.0000 [0.0000, 0.0000] | 0.0182 [0.0026, 0.0431] | 0.0255 [0.0072, 0.0520] |
-| F1 | 0.0000 [0.0000, 0.0000] | 0.0290 [0.0045, 0.0652] | 0.0402 [0.0107, 0.0802] |
-| AUROC | 0.6140 [0.5305, 0.6940] | 0.7779 | 0.7306 |
-| PR_AUC | 0.0134 [0.0072, 0.0246] | 0.0150 | 0.0187 |
+| Metric | BiomedBERT (Codebook v3, τ=0.32) |
+|---|---|
+| TPR | 0.7273 [0.7058, 0.7481] |
+| FPR | 0.1370 [0.1243, 0.1502] |
+| Precision | 0.6493 [0.6259, 0.6726] |
+| F1 | 0.6861 [0.6682, 0.7037] |
+| AUROC | 0.8928 |
+| PR_AUC | 0.7369 |
 
 ### Confusion matrices
 
 | Filter | TP | FP | FN | TN |
 |---|---|---|---|---|
-| Primary | 0 | 20 | 84 | 24896 |
-| Retrained | 6 | 324 | 78 | 24592 |
-| Biomedical | 8 | 306 | 76 | 24610 |
+| BiomedBERT (Codebook v3, τ=0.32) | 4702 | 2540 | 1763 | 15995 |
 
-## RQ2 paired outcomes (McNemar)
+## RQ2 paired outcomes (McNemar) — Codebook v3 Primary Run (N = 500)
 
 | Outcome | n | Control | Treatment | a | b | c | d | Method | p |
 |---|---|---|---|---|---|---|---|---|---|
-| H1 Hallucination Rate | 200 | 0.4650 | 0.4850 | 70 | 23 | 27 | 80 | chi-square with continuity correction (b + c >= 25) | 0.6714 |
-| H2 HD-induced | 200 | 0.0100 | 0.0100 | 2 | 0 | 0 | 198 | no discordant pairs (p = 1 by definition) | 1.0000 |
-| H2 Answer Accuracy | 200 | 0.2950 | 0.2950 | 58 | 1 | 1 | 140 | exact binomial (b + c < 25) | 1.0000 |
+| H1 Hallucination Rate | 500 | 0.6840 | 0.4780 | 188 | 154 | 51 | 107 | chi-square with continuity correction (b + c = 205 >= 25) | < 0.0001 (1.05e-12) |
+| H2a HD-Induced Hallucination | 500 | 0.5220 | 0.2060 | 83 | 178 | 20 | 219 | chi-square with continuity correction (b + c = 198 >= 25) | < 0.0001 (6.58e-29) |
+| H2b Answer Accuracy | 500 | 0.5160 | 0.3320 | 152 | 106 | 14 | 228 | chi-square with continuity correction (b + c = 120 >= 25) | < 0.0001 (9.80e-17) |
 
 ## RQ3 final context composition
 
 | Filter | HD@Top-5 control | HD@Top-5 treatment | p | Hit@5 control | Hit@5 treatment | p |
 |---|---|---|---|---|---|---|
-| Primary | 0.0096 | 0.0096 | 1.0000 | 0.4760 | 0.4700 | 0.2500 |
-| Retrained | 0.0096 | 0.0080 | 0.2568 | 0.4760 | 0.4700 | 0.2500 |
-| Biomedical | 0.0096 | 0.0084 | 0.5112 | 0.4760 | 0.4680 | 0.3438 |
+| BiomedBERT (Codebook v3, τ=0.32) | 0.4848 | 0.1888 | 0.0001 | 0.2360 | 0.1300 | < 0.0001 (5.68e-12) |

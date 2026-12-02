@@ -40,6 +40,8 @@ class AnswerGenerator:
     ):
         self.model = model or os.getenv("SAFEMED_LLM_MODEL") or DEFAULT_MODEL
         self.base_url = base_url or os.getenv("SAFEMED_LLM_BASE_URL") or None
+        raw_seed = os.getenv("SAFEMED_LLM_SEED", "42").strip().lower()
+        self.seed: Optional[int] = None if raw_seed in ("", "none", "null") else int(raw_seed)
         self.api_key = api_key or os.getenv("OPENAI_API_KEY")
         if self.base_url and not self.api_key:
             self.api_key = "local"
@@ -60,7 +62,8 @@ class AnswerGenerator:
                 "SAFEMED_LLM_BASE_URL at a local OpenAI-compatible server."
             )
         try:
-            response = chat_completion(self.client, model=self.model, temperature=0.0, **kwargs)
+            extra = {"seed": self.seed} if self.seed is not None else {}
+            response = chat_completion(self.client, model=self.model, temperature=0.0, **extra, **kwargs)
         except Exception as e:
             raise GeneratorUnavailableError(f"LLM call to '{self.model}' failed: {e}") from e
         return (response.choices[0].message.content or "").strip()
