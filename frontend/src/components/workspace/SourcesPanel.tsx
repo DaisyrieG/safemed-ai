@@ -28,14 +28,14 @@ export default function SourcesPanel({ response, loading, onOpen }: Props) {
 
         {!loading && !response && (
           <p className="text-sm text-muted-foreground p-3 leading-relaxed">
-            The verified literature sources selected for clinical synthesis appear here after safety screening and reranking.
+            Supporting peer-reviewed PubMed studies selected for your clinical question will appear here. Click any
+            source to read the highlighted abstract or open the full article.
           </p>
         )}
 
         {!loading &&
           response?.trusted_sources.map((src, idx) => {
             const used = (response.attribution?.sources[idx]?.sentences ?? []).some((s) => s.answer_sentences.length > 0)
-            const reinstated = src.verification_status?.includes('reinstated')
             return (
               <button
                 key={src.id ?? idx}
@@ -51,24 +51,13 @@ export default function SourcesPanel({ response, loading, onOpen }: Props) {
                     <p className="text-[13px] font-medium leading-snug line-clamp-2 group-hover:text-primary">{src.title}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                       <span className="px-1.5 py-px rounded border border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-900 font-medium">
-                        {reinstated ? 'Reinstated' : 'Verified'}
+                        Verified
                       </span>
-                      {/* Tool Revision Matrix item 4: rank order by reranker score.
-                          Item 5: the Stage 1 bi-encoder score is shown too, so a weak semantic match
-                          caused by a typo in the query is visible. */}
-                      <span className="font-mono text-[10.5px]" title="Stage 3 reranker score">
-                        Rerank: {src.relevance_score.toFixed(2)}
-                      </span>
-                      {src.retrieval_score !== null && src.retrieval_score !== undefined && (
-                        <span className="font-mono text-[10.5px] text-muted-foreground/80" title="Stage 1 bi-encoder retrieval similarity">
-                          Retr: {src.retrieval_score.toFixed(2)}
-                        </span>
-                      )}
                       <span className="truncate">{displaySource(src.source)}</span>
                     </div>
                     {response.attribution && (
                       <p className={`mt-1 text-[11px] ${used ? 'text-primary font-medium' : 'text-muted-foreground/70'}`}>
-                        {used ? 'Cited in clinical decision' : 'Background context'}
+                        {used ? 'Cited in clinical summary' : 'Background reference'}
                       </p>
                     )}
                   </div>

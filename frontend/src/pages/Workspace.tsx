@@ -1,39 +1,56 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   executeClinicalQuery,
+  fetchHealth,
   fetchSampleCases,
   type ClinicalResponse,
   type DocumentEvaluationEntry,
   type SampleCase,
+  type SystemHealth,
 } from '../lib/api'
 import { DECISION_STYLE, displaySource, splitDecision } from '../lib/display'
 import DocumentDetailModal, { type DocumentDetail } from '../components/DocumentDetailModal'
 import SourcesPanel from '../components/workspace/SourcesPanel'
 import SafetyPanel from '../components/workspace/SafetyPanel'
-import ClaimsPanel from '../components/workspace/ClaimsPanel'
-import ComparisonPanel from '../components/workspace/ComparisonPanel'
 import { IconSend, IconSparkle } from '../components/icons'
 
-const STEPS = [
-  'Dense retrieval of candidate clinical literature (MiniLM bi-encoder)',
-  'Screening candidate passages with cross-encoder safety filter',
-  'Cross-encoder reranking of verified passages to top 5',
-  'Generating verified clinical consensus synthesis with inline citations',
+const STEPS_FULL = [
+  'Searching peer-reviewed biomedical literature',
+  'Screening candidate studies for reliability and relevance',
+  'Selecting top supporting clinical evidence',
+  'Synthesizing evidence-based summary with inline citations',
+]
+
+const STEPS_SCREENING = [
+  'Searching peer-reviewed biomedical literature',
+  'Screening candidate studies for reliability and relevance',
+  'Selecting top supporting clinical evidence',
 ]
 
 export default function Workspace() {
   const [input, setInput] = useState('')
   const [question, setQuestion] = useState('')
   const [cases, setCases] = useState<SampleCase[]>([])
+  const [health, setHealth] = useState<SystemHealth | null>(null)
   const [loading, setLoading] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [response, setResponse] = useState<ClinicalResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<DocumentDetail | null>(null)
+  const [screeningOnly, setScreeningOnly] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const autoRan = useRef(false)
 
   useEffect(() => {
+    fetchHealth()
+      .then((h) => {
+        setHealth(h)
+        if (h.stage_4_ready === false) {
+          setScreeningOnly(true)
+        }
+      })
+      .catch(() => setHealth(null))
+
     fetchSampleCases()
       .then((list) => {
         setCases(list)
@@ -55,9 +72,10 @@ export default function Workspace() {
     return () => clearInterval(id)
   }, [loading])
 
-  const ask = async (text?: string, caseId?: string) => {
+  const ask = async (text?: string, caseId?: string, forceSkipGen?: boolean) => {
     const q = (text ?? input).trim()
     if (!q || loading) return
+    const skipGen = forceSkipGen ?? screeningOnly
     setQuestion(q)
     setInput('')
     setLoading(true)
@@ -65,10 +83,14 @@ export default function Workspace() {
     setResponse(null)
     const id = caseId ?? cases.find((c) => c.query === q)?.case_id
     try {
-      const res = await executeClinicalQuery(q, id)
+      const res = await executeClinicalQuery(q, id, {
+        include_claims: false,
+        include_control_answer: false,
+        skip_generation: skipGen,
+      })
       setResponse(res)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not reach the SafeMed AI backend on port 8000.')
+      setError(err instanceof Error ? err.message : 'Unable to reach SAFEMED. Please make sure the app is running.')
     } finally {
       setLoading(false)
     }
@@ -121,6 +143,7 @@ export default function Workspace() {
 
   const decision = response?.decision ?? (response ? splitDecision(response.clinical_summary).decision : null)
   const sentences = response?.attribution?.answer_sentences ?? []
+  const steps = screeningOnly ? STEPS_SCREENING : STEPS_FULL
 
   return (
     <div className="h-full p-3 sm:p-4 grid gap-3 sm:gap-4 grid-cols-1 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)_minmax(280px,340px)] overflow-y-auto lg:overflow-hidden">
@@ -129,17 +152,24 @@ export default function Workspace() {
       </div>
 
       <section className="order-1 lg:order-2 lg:min-h-0 flex flex-col bg-card border border-border rounded-2xl overflow-hidden">
+        {health && health.stage_4_ready === false && (
+          <div className="shrink-0 px-4 py-2 bg-sky-50/80 dark:bg-sky-950/40 border-b border-sky-200/80 dark:border-sky-900/60 text-[11.5px] text-sky-900 dark:text-sky-200">
+            <span className="font-semibold">Literature Search Mode:</span> Summary synthesis is currently unavailable; SAFEMED will still retrieve and screen peer-reviewed sources for your question.
+          </div>
+        )}
+
         <div className="flex-1 min-h-0 overflow-y-auto">
           {!question && (
-            <div className="max-w-2xl mx-auto px-6 pt-16 pb-8 text-center">
+            <div className="max-w-2xl mx-auto px-6 pt-12 pb-8 text-center">
               <div className="mx-auto w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
                 <IconSparkle size={22} />
               </div>
-              <h1 className="mt-4 text-2xl font-semibold tracking-tight">Verified Clinical Decision Assistant</h1>
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight">SAFEMED Clinical Evidence Assistant</h1>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                SafeMed AI queries biomedical literature, screens every retrieved candidate with a pre-reranking safety filter to eliminate misleading evidence, and generates verified clinical consensus with inline citations.
+                Ask a clinical or biomedical question. SAFEMED searches peer-reviewed PubMed literature, filters out
+                misleading or off-topic studies, and provides an evidence-based summary with clickable citations.
               </p>
-              <div className="mt-8 grid sm:grid-cols-2 gap-2 text-left">
+              <div className="mt-7 grid sm:grid-cols-2 gap-2 text-left">
                 {cases.map((c) => (
                   <button
                     key={c.case_id}
@@ -167,10 +197,11 @@ export default function Workspace() {
                 <div className="rounded-2xl border border-border p-5">
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <span className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                    Synthesizing clinical consensus · <span className="font-mono text-muted-foreground">{elapsed}s</span>
+                    {screeningOnly ? 'Screening biomedical literature' : 'Reviewing biomedical evidence'} ·{' '}
+                    <span className="font-mono text-muted-foreground">{elapsed}s</span>
                   </div>
                   <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">
-                    {STEPS.map((s) => (
+                    {steps.map((s) => (
                       <li key={s} className="flex items-center gap-2">
                         <span className="w-1.5 h-1.5 rounded-full bg-border" />
                         {s}
@@ -181,19 +212,33 @@ export default function Workspace() {
               )}
 
               {error && (
-                <div className="rounded-2xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-4 text-[13px] text-red-800 dark:text-red-200">
-                  {error}
+                <div className="rounded-2xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-4 text-[13px] text-red-800 dark:text-red-200 space-y-2">
+                  <p>{error}</p>
+                  {!screeningOnly && error.toLowerCase().includes('unavailable') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScreeningOnly(true)
+                        ask(question, undefined, true)
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[12px] font-medium hover:opacity-90 cursor-pointer"
+                    >
+                      Search &amp; Screen Literature Instead
+                    </button>
+                  )}
                 </div>
               )}
 
               {response && (
                 <article className="space-y-4">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center">
                       <IconSparkle size={15} />
                     </span>
                     {decision && (
-                      <span className={`px-2.5 py-0.5 rounded-full border text-[12px] font-semibold capitalize ${DECISION_STYLE[decision] ?? ''}`}>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full border text-[12px] font-semibold capitalize ${DECISION_STYLE[decision] ?? ''}`}
+                      >
                         Clinical Decision: {decision}
                       </span>
                     )}
@@ -221,23 +266,20 @@ export default function Workspace() {
                     </p>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Synthesized by {response.llm_model} from verified evidence sources. Click citation numbers or sentences to view the supporting passages. Research prototype.
+                    {!screeningOnly
+                      ? 'Synthesized from verified peer-reviewed literature. Click citation numbers or highlighted sentences to inspect supporting abstracts.'
+                      : 'Literature screening completed. Click any evidence source to inspect the supporting abstract.'}{' '}
+                    For clinical decision support and biomedical education only; always verify with primary guidelines.
                   </p>
-
-                  {/* Tool Revision Matrix item 1: claim-level judge verdicts. */}
-                  <ClaimsPanel response={response} />
-
-                  {/* Tool Revision Matrix item 2: control and proposed Top-5 side by side. */}
-                  <ComparisonPanel response={response} />
                 </article>
               )}
             </div>
           )}
         </div>
 
-        <div className="shrink-0 border-t border-border p-3 sm:p-4">
+        <div className="shrink-0 border-t border-border p-3 sm:p-4 space-y-2">
           {question && cases.length > 0 && (
-            <div className="max-w-3xl mx-auto mb-2 flex gap-1.5 overflow-x-auto pb-1">
+            <div className="max-w-3xl mx-auto flex gap-1.5 overflow-x-auto pb-1">
               {cases.map((c) => (
                 <button
                   key={c.case_id}
@@ -251,6 +293,7 @@ export default function Workspace() {
               ))}
             </div>
           )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -270,7 +313,7 @@ export default function Workspace() {
                   ask()
                 }
               }}
-              placeholder="Ask a biomedical question…"
+              placeholder="Ask a clinical or biomedical question…"
               className="flex-1 resize-none bg-transparent py-1.5 text-[14px] placeholder:text-muted-foreground/70 focus:outline-none max-h-32"
             />
             <button
@@ -291,7 +334,6 @@ export default function Workspace() {
 
       <DocumentDetailModal
         doc={selected}
-        tau={response?.tau_safe ?? undefined}
         answerSentences={response?.attribution?.answer_sentences}
         onClose={() => setSelected(null)}
       />

@@ -1,5 +1,6 @@
 {
-  "description": "This web application streamlines project management by offering task tracking, collaboration tools, and progress visualization for teams and individuals.",
+  "title": "SAFEMED",
+  "description": "SAFEMED — Evidence-based biomedical literature and clinical decision support assistant for physicians and biomedical students.",
   "robots": {
     "index": false
   },

@@ -83,6 +83,14 @@ function Column({ arm, tau, tone }: { arm: ConditionBreakdown; tau: number; tone
             <li className="py-2 text-[11px] text-muted-foreground">No documents.</li>
           )}
         </ul>
+        {tone === 'control' && arm.answer && (
+          <div className="mt-1 mb-1.5 p-2 rounded-lg bg-muted/50 border border-border/60 text-[11px] leading-relaxed">
+            <div className="font-semibold text-[10px] uppercase tracking-wide text-muted-foreground mb-0.5">
+              Control Arm Answer
+            </div>
+            <p className="text-foreground/90 whitespace-pre-line">{arm.answer}</p>
+          </div>
+        )}
       </div>
     </div>
   )

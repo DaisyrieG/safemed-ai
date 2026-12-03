@@ -122,6 +122,18 @@ def pipe_output(stream, prefix: str):
         pass
 
 
+def resolve_python_executable() -> str:
+    """Prefers the repository .venv Python (avoids global Python 3.13/pyarrow conflicts)."""
+    candidates = [
+        os.path.join(ROOT_DIR, ".venv", "Scripts", "python.exe"),
+        os.path.join(ROOT_DIR, ".venv", "bin", "python"),
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return sys.executable
+
+
 def main():
     log("=" * 70)
     log("   SafeMed AI — Clinical Decision Assistant System Launcher")
@@ -158,9 +170,10 @@ def main():
     signal.signal(signal.SIGTERM, handle_exit)
 
     # 1. Start Backend API
-    log(f"[Launcher] Starting Backend API on {BACKEND_URL}...")
+    python_exe = resolve_python_executable()
+    log(f"[Launcher] Starting Backend API on {BACKEND_URL} using {python_exe}...")
     backend_cmd = [
-        sys.executable,
+        python_exe,
         "-u",
         "-m",
         "uvicorn",

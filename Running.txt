@@ -1,0 +1,208 @@
+SAFEMED AI — RUNNING THE TOOL AND THE BENCHMARK
+Written: 2 December 2026. Verified end-to-end on this machine before being written down.
+Shell: Windows PowerShell. Run every command from the repo root unless a "cd" line says otherwise.
+
+============================================================================
+PART 0 — HYPOTHESIS VERIFICATION (do this first, costs nothing, takes 1 minute)
+============================================================================
+
+This repo's Chapter 4 numbers are NOT hand-typed. They are printed straight out of a saved
+results file by the project's own CLI. Run this to see it for yourself:
+
+    python -m experiments report --results experiments/results/benchmark_n500_v3/evaluation_results.json
+
+Expected output (compare against documents/MARKDOWN/Chapters_4-5_Aligned_to_Ch1-3.md Table 6):
+
+    H1    Hallucination Rate           McNemar   500   p<0.0001   +0.2060   SUPPORTED
+    H2a   HD-Induced Hallucination     McNemar   500   p<0.0001   +0.3160   SUPPORTED
+    H2b   Answer Accuracy              McNemar   500   p<0.0001   +0.1840   NOT SUPPORTED (opposite direction)
+    H3    HD@Top-5                     permutation 500 p=0.0001   +0.2960   SUPPORTED
+    H4    GD@Top-5 (Hit@5)             McNemar   500   p<0.0001   +0.1060   SUPPORTED (unfavourable direction)
+
+Verdict on alignment: YES, aligned. H1, H2a, H3, H4 are supported. H2 as a whole is only
+PARTIALLY supported, because Chapter 3 requires both H2a AND H2b to hold, and H2b moved the
+wrong way (answer accuracy fell under treatment, from 51.6% to 33.2%). This is not swept under
+the rug — Chapter 4 Table 7 shows why: the test set is 95% "yes"-labelled, the filter removed
+64.9% of ground-truth documents from context, and the generator responded by refusing to say
+"yes" without direct evidence, defaulting to "no" instead. On the 25 true "no" queries, accuracy
+actually rose from 48.0% to 76.0% (p=0.0156). Balanced (Yes/No-averaged) accuracy rose from
+49.9% to 53.5%. Say this plainly if asked at the defense — it is the honest and correct reading,
+not a weakness to hide.
+
+For a FULL independent reproduction (SOP1 metrics, all McNemar/permutation tests, the kappa
+validation, confusion matrices and every Chapter-4 figure, recomputed from the raw saved
+judgments — zero API calls, ~50 seconds):
+
+    python -u scripts/run_benchmark_500.py --mode analyze
+
+If that scorecard matches the numbers above, the chapter is verified end to end.
+
+============================================================================
+PART 1 — ONE-TIME SETUP (skip anything already done; check before redoing)
+============================================================================
+
+1. Virtual environment (already created on this machine as .venv; if missing):
+     python -m venv .venv
+     .venv\Scripts\activate
+
+2. Install dependencies (already installed on this machine; if missing):
+     pip install -r experiments/requirements.txt
+
+3. API keys: backend/.env already exists on this machine with OPENAI_API_KEY set,
+   SAFEMED_LLM_MODEL=gpt-4o-mini, SAFEMED_JUDGE_MODEL=gpt-4o, SAFEMED_CORPUS=pubmedqa.
+   If you are on a different machine, copy backend/.env.example to backend/.env and fill in
+   OPENAI_API_KEY yourself. Never commit this file; it is already in .gitignore.
+
+4. *** THE ONE THING YOU MUST CHECK — THE FILTER CHECKPOINT ***
+   backend/models/stage2_filter/ holds an OLD checkpoint (MiniLM base, tau=0.34, HD F1=0.0621).
+   It is NOT the checkpoint that produced Chapter 4's numbers. If the backend loads it, every
+   live answer you show at the defense will NOT match the thesis.
+
+   The checkpoint that actually produced Chapter 4 (BiomedBERT base, tau=0.32, HD F1=0.7576)
+   is on disk at:
+     documents\Just check this\filter_v3_biomed-20261201T183832Z-1-001\filter_v3_biomed\
+
+   backend/.env on THIS machine has already been fixed with this line appended:
+     SAFEMED_FILTER_MODEL=C:/Users/pelia/OneDrive/Documents/GitHub/Thesis/documents/Just check this/filter_v3_biomed-20261201T183832Z-1-001/filter_v3_biomed
+
+   This was verified by loading the checkpoint directly: it reports tau_safe=0.32,
+   base_encoder=microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract, max_length=512 — an
+   exact match to evaluation_results.json. Nothing further to do on this machine.
+
+   On a DIFFERENT machine: copy that same folder (or pull it from the Google Drive bundle —
+   see colab-retrain-run notes) anywhere, then add the same SAFEMED_FILTER_MODEL=<absolute
+   path to that folder> line to backend/.env before running anything live.
+
+   How to confirm it loaded correctly once the backend starts: the terminal prints a line like
+     Loaded Stage 2 filter ...filter_v3_biomed on cpu (tau_safe 0.32, max_length 512)
+   If you see tau_safe 0.34 or max_length 256 instead, the wrong checkpoint loaded — stop and
+   fix the .env line above before demoing.
+
+============================================================================
+PART 2 — RUNNING THE TOOL LIVE (the web app, for showing the panel)
+============================================================================
+
+Recommended: one command starts both the API and the UI and opens your browser.
+
+    python run.py
+
+What happens:
+  - Loads backend/.env
+  - Starts the FastAPI backend at http://127.0.0.1:8000  (docs at /docs)
+  - Starts the React frontend at   http://localhost:8443
+  - Waits for the backend health check, then opens your browser automatically
+  - First start is SLOW (30-75s): it loads the retriever, the FAISS index over 211,269
+    abstracts, the reranker, and the filter checkpoint into memory. Watch the terminal for
+    "Loaded Stage 2 filter" (see Part 1, step 4) before trying a question.
+  - Ctrl+C in that terminal stops both servers cleanly.
+
+Manual alternative (two terminals, same result, useful if you want to watch backend logs
+separately from the frontend):
+
+  Terminal 1:
+    cd backend
+    python -m src.api.app
+
+  Terminal 2:
+    cd frontend
+    npm run dev
+
+What to actually demo once it's open:
+  - Ask a real biomedical yes/no question, e.g. "Does daily aspirin reduce colorectal cancer
+    risk?"
+  - The UI shows: the generated clinical-consensus answer, inline citations, and a safety panel
+    listing which retrieved passages Stage 2 screened out and why (P(HD) score vs tau=0.32).
+  - This calls the real OpenAI API (gpt-4o-mini generator) — a few cents per question. Keep the
+    number of live demo questions small; don't loop queries unattended.
+
+============================================================================
+PART 3 — ONE LIVE QUERY FROM THE TERMINAL (cheaper, good for Q&A, no browser needed)
+============================================================================
+
+Runs ONE query through both conditions (Standard RAG vs SafeMedAI) and judges the answer, same
+as a single row of the real benchmark:
+
+    python -m experiments check -q "Does daily aspirin reduce colorectal cancer risk?"
+
+Add --no-judge to skip the gpt-4o judging call and only see the two generated answers (cheaper,
+faster). This is the best thing to run live if a panelist asks "show me it actually blocking a
+harmful document" — the printed output lists exactly which passages Stage 2 removed and the
+decision each condition reached.
+
+Cost: roughly $0.01-0.02 per question with judging, about half that with --no-judge.
+
+============================================================================
+PART 4 — RUNNING THE FULL BENCHMARK (the N=500 experiment)
+============================================================================
+
+IMPORTANT: this has already been run and completed. The results Chapter 4 reports ARE this run
+(experiments/results/benchmark_n500_v3/, started 2026-12-02 01:53, analysed 2026-12-02 18:45).
+You do not need to run it again before the defense. Re-running it from scratch costs real
+OpenAI credits (roughly $5-7 for all 500 queries x 2 conditions, generation + judging) and takes
+hours. The zero-cost verification in PART 0 is almost certainly what you actually want.
+
+If you ever DO need to reproduce it from zero (e.g. a statistician asks you to regenerate it
+independently, or you retrain the filter and need a fresh benchmark), it runs in three resumable
+phases — each one can be stopped and restarted without losing progress:
+
+    python -m experiments benchmark --phase generate
+    python -m experiments benchmark --phase judge --max-judge-cost 10
+    python -m experiments benchmark --phase analyze
+
+Notes:
+  - --max-judge-cost stops the judge phase BEFORE spending more than that many dollars; raise it
+    deliberately, never remove the safety check.
+  - --judge-n 20 limits judging to the first 20 queries, for a cheap dry run before committing
+    to the full 500.
+  - Output lands in experiments/results/benchmark/ by default; pass --output-dir to point it
+    somewhere else (e.g. a new benchmark_n500_v4/ if you retrain the filter again).
+  - After "analyze" finishes, print the results the same way as PART 0:
+      python -m experiments report --results experiments/results/benchmark/evaluation_results.json
+  - Inter-rater kappa (document labels vs the two human reviewers), already done, zero cost to
+    recheck:
+      python experiments/evaluation/kappa_document_labels.py
+
+============================================================================
+PART 5 — AUTOMATED TESTS (optional, free, good pre-defense sanity check)
+============================================================================
+
+    python -m pytest backend/tests/ -v
+    python -m pytest experiments/tests/ -v
+
+These check the API, every pipeline stage, the Stage 2 filter, the benchmark phases, the
+statistics, and the kappa code — not the research numbers themselves, just that the code behind
+them still runs correctly.
+
+============================================================================
+QUICK TROUBLESHOOTING
+============================================================================
+
+"Loaded Stage 2 filter" shows tau_safe 0.34 or base MiniLM instead of BiomedBERT/0.32
+  -> backend/.env is missing the SAFEMED_FILTER_MODEL line from PART 1 step 4, or it's pointing
+     somewhere else. Fix the .env, restart the backend.
+
+Backend health check times out in run.py
+  -> First start loads a 211,269-abstract FAISS index (~300MB) plus two transformer models into
+     memory; on a slow disk this can exceed the default wait. Check the backend terminal
+     directly for errors; if it's still loading, just wait and refresh the browser.
+
+"python -m experiments check" or "benchmark --phase judge" errors about the API key
+  -> backend/.env or experiments/.env is missing OPENAI_API_KEY, or the key is invalid/expired.
+
+Numbers from "python -m experiments report" don't match Chapters 4-5
+  -> You pointed --results at the wrong file. The real run is
+     experiments/results/benchmark_n500_v3/evaluation_results.json, not the default
+     experiments/results/benchmark/ path (that's where a FRESH re-run would land).
+
+============================================================================
+FILE MAP (where every number in Chapters 4-5 actually comes from)
+============================================================================
+
+experiments/results/benchmark_n500_v3/evaluation_results.json   every H1-H4 statistic, SOP1 metrics
+experiments/results/benchmark_n500_v3/judgments.jsonl            the 1,000 raw gpt-4o judge verdicts
+experiments/results/benchmark_n500_v3/blinding_key.json          which condition was A/B per query
+experiments/results/kappa_document_labels.json                   the 300-pair human-label kappa result
+documents/annotation/reviewer_labels_300pairs.csv                 the merged label matrix behind it
+documents/MARKDOWN/Chapters_4-5_Aligned_to_Ch1-3.md                the chapter text itself
+results/chapter4_tables.md                                        auto-generated table exports
+results/figures/                                                  the 300-DPI confusion matrices and McNemar plots

@@ -2,7 +2,7 @@
 export function displaySource(source: string | null | undefined): string {
   const s = source ?? ''
   if (/synthetic/i.test(s)) return 'Synthetic test document · not a real study'
-  if (/pubmedqa/i.test(s)) return 'PubMed · PubMedQA'
+  if (/pubmedqa/i.test(s)) return 'PubMed'
   return s || 'PubMed'
 }
 

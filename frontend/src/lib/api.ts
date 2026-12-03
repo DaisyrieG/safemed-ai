@@ -2,6 +2,8 @@
  * SafeMed AI API client for the backend at http://127.0.0.1:8000.
  */
 
+export const API_BASE = window.location.port === '8000' ? '' : 'http://127.0.0.1:8000'
+
 export interface DocumentEvaluationEntry {
   id?: string
   title: string
@@ -67,8 +69,6 @@ export interface Attribution {
   sources: { rank: number; sentences: AttributionSourceSentence[] }[]
 }
 
-/** One claim of the answer with the judge's verdict (Tool Revision Matrix item 1).
- *  `label` is "unjudged" when no judge ran; a verdict is never inferred. */
 export interface AtomicClaim {
   text: string
   label: 'supported' | 'unsupported' | 'contradicted' | 'unjudged'
@@ -76,7 +76,6 @@ export interface AtomicClaim {
   rationale?: string | null
 }
 
-/** One condition's Top-5, as built by experiments/rag/pipeline.py (Tool Revision Matrix item 2). */
 export interface ConditionTopDocument {
   id: string
   title: string
@@ -147,19 +146,29 @@ export interface SystemHealth {
   service: string
   pipeline: string
   stage_1_retriever: string
+  corpus_size?: number | null
   stage_2_filter: {
     architecture: string
     threshold: number
     cutoff_k: number
     scorer?: string | null
-  }
+    model_name?: string | null
+  } | null
   stage_3_reranker: string
   stage_4_generator: string
   stage_4_endpoint?: string
   stage_4_ready?: boolean
+  judge_model?: string | null
+  judge_ready?: boolean
+  benchmark_500_ready?: boolean
+  benchmark_running?: boolean
 }
 
-const API_BASE = window.location.port === '8000' ? '' : 'http://127.0.0.1:8000'
+export interface ClinicalQueryOptions {
+  include_claims?: boolean
+  include_control_answer?: boolean
+  skip_generation?: boolean
+}
 
 export async function fetchHealth(): Promise<SystemHealth> {
   const res = await fetch(`${API_BASE}/api/health`)
@@ -173,11 +182,21 @@ export async function fetchSampleCases(): Promise<SampleCase[]> {
   return res.json()
 }
 
-export async function executeClinicalQuery(query: string, case_id?: string): Promise<ClinicalResponse> {
+export async function executeClinicalQuery(
+  query: string,
+  case_id?: string,
+  options?: ClinicalQueryOptions,
+): Promise<ClinicalResponse> {
   const res = await fetch(`${API_BASE}/api/query`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: query.trim(), case_id }),
+    body: JSON.stringify({
+      query: query.trim(),
+      case_id,
+      include_claims: options?.include_claims ?? false,
+      include_control_answer: options?.include_control_answer ?? false,
+      skip_generation: options?.skip_generation ?? false,
+    }),
   })
 
   if (!res.ok) {
@@ -195,10 +214,6 @@ export interface HighlightedPdf {
   firstPage: number
 }
 
-/**
- * Fetches the article's open-access PDF with the given sentences highlighted.
- * Throws with the server's reason (e.g. no open-access PDF) so the UI can fall back to the abstract.
- */
 export async function fetchHighlightedPdf(pmid: string, sentences: string[], notes: string[]): Promise<HighlightedPdf> {
   const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(pmid)}/highlighted-pdf`, {
     method: 'POST',
@@ -228,7 +243,6 @@ export interface FullTextStatus {
   error?: string | null
 }
 
-/** Whether the article has an open-access PDF in PubMed Central (the backend downloads and caches it). */
 export async function fetchFullTextStatus(pmid: string): Promise<FullTextStatus> {
   const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(pmid)}/fulltext`)
   if (!res.ok) {
@@ -238,42 +252,101 @@ export async function fetchFullTextStatus(pmid: string): Promise<FullTextStatus>
   return await res.json()
 }
 
-/* ---------------------------------------------------------------- Tool Revision Matrix item 6 */
+/* ---------------------------------------------------------------- Benchmark 500 & Experiment API */
+
+export interface ExperimentFigure {
+  filename: string
+  label: string
+  url: string
+}
 
 export interface ExperimentSummary {
   available: boolean
+  codebook?: string
   reason?: string
   generated_at?: string | null
-  provenance?: Record<string, unknown> | null
-  reliability?: Record<string, unknown> | null
-  RQ1?: Record<string, unknown> | null
-  RQ2?: Record<string, unknown> | null
-  RQ3?: Record<string, unknown> | null
-  secondary?: Record<string, unknown> | null
-  hypotheses?: Record<string, unknown> | null
-  reanalysis?: Record<string, unknown> | null
+  provenance?: Record<string, any> | null
+  reliability?: Record<string, any> | null
+  RQ1?: Record<string, any> | null
+  RQ2?: Record<string, any> | null
+  RQ3?: Record<string, any> | null
+  stratified_accuracy?: Record<string, any> | null
+  secondary?: Record<string, any> | null
+  statistical_tests?: Array<Record<string, string>>
+  figures?: ExperimentFigure[]
 }
 
 export interface ExperimentQueryRow {
   pubid: string
   query: string
   n_candidates: number
+  n_blocked?: number
+  n_reinstated?: number
+  gold_decision?: string | null
+  hd_at5_control?: number | null
+  hd_at5_treatment?: number | null
+  hallucinated_control?: number | null
+  hallucinated_treatment?: number | null
+  hd_induced_control?: number | null
+  hd_induced_treatment?: number | null
+  top5_changed?: boolean | null
+}
+
+export interface BenchmarkStatus {
+  running: boolean
+  status: 'idle' | 'running' | 'completed' | 'failed' | 'stopped'
+  pid?: number | null
+  mode?: string | null
+  started_at?: string | null
+  finished_at?: string | null
+  duration_seconds?: number | null
+  exit_code?: number | null
+  command?: string | null
+  output: string
+  line_count: number
 }
 
 export async function fetchExperimentSummary(): Promise<ExperimentSummary> {
   const res = await fetch(`${API_BASE}/api/experiment/summary`)
-  if (!res.ok) throw new Error('Could not load the benchmark summary')
+  if (!res.ok) throw new Error('Could not load the Benchmark 500 summary')
   return res.json()
 }
 
-export async function fetchExperimentQueries(limit = 500): Promise<{ available: boolean; count?: number; reason?: string; queries: ExperimentQueryRow[] }> {
+export async function fetchExperimentQueries(
+  limit = 500,
+): Promise<{ available: boolean; count?: number; reason?: string; queries: ExperimentQueryRow[] }> {
   const res = await fetch(`${API_BASE}/api/experiment/queries?limit=${limit}`)
-  if (!res.ok) throw new Error('Could not load the query list')
+  if (!res.ok) throw new Error('Could not load the Benchmark 500 query list')
   return res.json()
 }
 
 export async function fetchExperimentTrace(pubid: string): Promise<Record<string, any>> {
   const res = await fetch(`${API_BASE}/api/experiment/queries/${encodeURIComponent(pubid)}`)
   if (!res.ok) throw new Error(`No trace for ${pubid}`)
+  return res.json()
+}
+
+export async function runBenchmark500(mode: 'analyze' | 'full' = 'analyze'): Promise<BenchmarkStatus> {
+  const res = await fetch(`${API_BASE}/api/benchmark/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode }),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.detail || `Failed to start Benchmark 500 (HTTP ${res.status})`)
+  }
+  return res.json()
+}
+
+export async function fetchBenchmarkStatus(): Promise<BenchmarkStatus> {
+  const res = await fetch(`${API_BASE}/api/benchmark/status`)
+  if (!res.ok) throw new Error(`Failed to fetch Benchmark 500 status (HTTP ${res.status})`)
+  return res.json()
+}
+
+export async function stopBenchmark500(): Promise<BenchmarkStatus> {
+  const res = await fetch(`${API_BASE}/api/benchmark/stop`, { method: 'POST' })
+  if (!res.ok) throw new Error(`Failed to stop Benchmark 500 (HTTP ${res.status})`)
   return res.json()
 }

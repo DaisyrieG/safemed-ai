@@ -10300,6 +10300,7 @@
     }
   ],
   "started": "2026-12-02T01:53:00",
+  "analysed": "2026-12-02T21:39:17",
   "query_source": "huggingface:qiaojin/PubMedQA/pqa_artificial [from_rescore:rescore_v3_biomed.json, 500 queries]",
   "from_rescore": "/content/drive/MyDrive/SAFEMED_V3/rescore_v3_biomed.json",
   "pair_labels": "/content/drive/MyDrive/SAFEMED_V3/pqaa_test_labels_v3.jsonl",
@@ -10313,9 +10314,9 @@
   "blinded_random_order": true,
   "claim_reference": "PubMedQA context + LONG_ANSWER + final_decision + non-harmful (GD/MD) documents in context",
   "files": {
-    "traces": "../../drive/MyDrive/SAFEMED_V3/benchmark_n500_v3/benchmark_traces.jsonl",
-    "blinding_key": "../../drive/MyDrive/SAFEMED_V3/benchmark_n500_v3/blinding_key.json",
-    "judgments": "../../drive/MyDrive/SAFEMED_V3/benchmark_n500_v3/judgments.jsonl"
+    "traces": "results\\benchmark_n500_v3\\benchmark_traces.jsonl",
+    "blinding_key": "results\\benchmark_n500_v3\\blinding_key.json",
+    "judgments": "results\\benchmark_n500_v3\\judgments.jsonl"
   },
   "Reliability": {
     "judge_consistency": {

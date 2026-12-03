@@ -23,7 +23,9 @@ frontend/dist/
 .env.local
 
 # IDE & OS / Office lock files
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
 .idea/
 .DS_Store
 Thumbs.db
@@ -80,3 +82,9 @@ safemed_v3_results_bundle.zip
 # checkpoints, a 114 MB nested copy of this repo, and the bulk relabelled
 # corpora. All of it is in the Google Drive bundle.
 documents/Just check this/
+
+# Compiled launcher & shareable distribution bundle (contains local .env / large weights)
+SAFEMED.exe
+SafeMedAI.exe
+SAFEMED.zip
+dist_bundle/

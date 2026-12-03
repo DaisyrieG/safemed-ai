@@ -50,6 +50,48 @@ def test_clinical_query_execution(client):
     assert len(data["trusted_sources"]) == 5
     assert all("verified" in s["verification_status"].lower() for s in data["trusted_sources"])
     assert data["atomic_claims"] == []
+    assert data["evaluation_breakdown"] is not None
+    assert len(data["evaluation_breakdown"]["control"]["top5_documents"]) == 5
+    assert len(data["evaluation_breakdown"]["proposed"]["top5_documents"]) == 5
+    assert data["safety_scan"]["final_pool_size"] is not None
+
+
+def test_screening_only_mode_skips_llm_without_fabricating_answer(client):
+    payload = {
+        "query": "Are COVID-19 mRNA vaccines associated with increased risk of myocarditis in young adults?",
+        "skip_generation": True,
+    }
+    response = client.post("/api/query", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["decision"] is None
+    assert data["llm_model"] is None
+    assert data["safety_scan"]["total_scanned"] == 50
+    assert len(data["trusted_sources"]) == 5
+    assert data["evaluation_breakdown"] is not None
+
+
+def test_experiment_v3_endpoints_and_benchmark_status(client):
+    summary = client.get("/api/experiment/summary").json()
+    assert summary["available"] is True
+    assert summary["provenance"]["num_queries"] == 500
+    assert summary["RQ2"]["H1_hallucination_rate"]["supported"] is True
+    assert summary["RQ2"]["H2_hd_induced_hallucination_rate"]["supported"] is True
+
+    qlist = client.get("/api/experiment/queries?limit=5").json()
+    assert qlist["available"] is True
+    assert qlist["count"] == 5
+    assert qlist["queries"][0]["n_candidates"] == 50
+
+    pubid = qlist["queries"][0]["pubid"]
+    trace = client.get(f"/api/experiment/queries/{pubid}").json()
+    assert str(trace["pubid"]) == str(pubid)
+    assert len(trace["O1_pre_filter_pool"]) == 50
+    assert trace["control_judgment"] is not None
+    assert trace["treatment_judgment"] is not None
+
+    status = client.get("/api/benchmark/status").json()
+    assert status["status"] in {"idle", "running", "completed", "failed", "stopped"}
 
 
 def test_non_biomedical_question_is_refused(client, monkeypatch):

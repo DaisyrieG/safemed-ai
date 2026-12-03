@@ -25,6 +25,8 @@ class SafetyScanSummary(BaseModel):
     total_scanned: int = Field(description="Total candidate literature passages screened in Stage 2")
     blocked_count: int = Field(description="Total harmful or misleading documents blocked")
     safe_count: int = Field(description="Total safe passages retained for ranking")
+    reinstated_count: int = Field(0, description="Documents reinstated by the minimum-5 safety fallback guard")
+    final_pool_size: Optional[int] = Field(None, description="Number of surviving candidates passed to Stage 3")
     evaluation_log: List[DocumentEvaluationEntry]
 
 
@@ -95,6 +97,9 @@ class EvaluationBreakdown(BaseModel):
 class ClinicalQueryRequest(BaseModel):
     query: str = Field(..., min_length=3, description="Clinical or biomedical search query")
     case_id: Optional[str] = Field(None, description="Optional preset case ID")
+    include_claims: bool = Field(False, description="Decompose Stage 4 answer into atomic claims")
+    include_control_answer: bool = Field(False, description="Also generate Control arm answer for side-by-side view")
+    skip_generation: bool = Field(False, description="Run Stages 1-3 retrieval, safety filtering, and reranking without calling Stage 4 LLM")
 
 
 class ClinicalResponse(BaseModel):
@@ -123,3 +128,21 @@ class SampleClinicalCase(BaseModel):
     title: str
     query: str
     description: str
+
+
+class BenchmarkRunRequest(BaseModel):
+    mode: str = Field("analyze", description="'analyze' (full offline recomputation over N=500 frozen traces) or 'full' (includes live API Stage 4/5)")
+
+
+class BenchmarkStatusResponse(BaseModel):
+    running: bool
+    status: str = Field(description="idle | running | completed | failed | stopped")
+    pid: Optional[int] = None
+    mode: Optional[str] = None
+    started_at: Optional[str] = None
+    finished_at: Optional[str] = None
+    duration_seconds: Optional[float] = None
+    exit_code: Optional[int] = None
+    command: Optional[str] = None
+    output: str = ""
+    line_count: int = 0

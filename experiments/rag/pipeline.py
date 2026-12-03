@@ -39,6 +39,25 @@ def resolve_filter_model_path() -> str:
     return os.path.abspath(env_path) if env_path else DEFAULT_FILTER_MODEL
 
 
+def discover_filter_model_path(preferred: Optional[str] = None) -> str:
+    """Returns preferred path when weights exist there, else auto-discovers trained weights under backend/models/."""
+    target = os.path.abspath(preferred) if preferred else resolve_filter_model_path()
+    if os.path.isfile(os.path.join(target, "filter.pt")) and os.path.isfile(os.path.join(target, "filter_config.json")):
+        return target
+    if preferred is None and not os.getenv("SAFEMED_FILTER_MODEL", "").strip():
+        models_dir = os.path.join(_BACKEND, "models")
+        for name in ("stage2_filter", "filter_v3_biomed", "filter_v3_biomed_seed42", "filter_v3_biomed_seed44"):
+            candidate = os.path.join(models_dir, name)
+            if os.path.isfile(os.path.join(candidate, "filter.pt")) and os.path.isfile(os.path.join(candidate, "filter_config.json")):
+                return candidate
+        if os.path.isdir(models_dir):
+            for entry in sorted(os.listdir(models_dir)):
+                candidate = os.path.join(models_dir, entry)
+                if os.path.isfile(os.path.join(candidate, "filter.pt")) and os.path.isfile(os.path.join(candidate, "filter_config.json")):
+                    return candidate
+    return target
+
+
 def _normalise(text: str) -> str:
     return " ".join(str(text or "").lower().split()).rstrip("?. ")
 
@@ -94,7 +113,7 @@ class SafeMedPipeline:
         self.retriever = retriever
 
         if use_filter and harm_filter is None:
-            harm_filter = HarmfulDocumentFilter(model_path=filter_model_path or resolve_filter_model_path(),
+            harm_filter = HarmfulDocumentFilter(model_path=discover_filter_model_path(filter_model_path),
                                                 cutoff_k=POOL_SIZE)
         self.filter = harm_filter if use_filter else None
 

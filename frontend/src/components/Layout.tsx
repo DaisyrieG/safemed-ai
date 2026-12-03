@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { fetchHealth, type SystemHealth } from '../lib/api'
 import { IconMoon, IconShield, IconSun } from './icons'
@@ -42,8 +42,11 @@ function StatusPill() {
 
   if (offline) {
     return (
-      <span className="inline-flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300" title="cd backend && python src/api/app.py">
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Backend offline
+      <span
+        className="inline-flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300"
+        title="Service is currently offline"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Offline
       </span>
     )
   }
@@ -57,10 +60,10 @@ function StatusPill() {
   return (
     <span
       className="hidden sm:inline-flex items-center gap-2 text-xs text-muted-foreground"
-      title={`Generator: ${health.stage_4_generator}`}
+      title={health.stage_4_ready ? 'Clinical literature search and synthesis ready' : 'Literature search ready'}
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${health.stage_4_ready ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-      {health.stage_4_generator}
+      <span className={`w-1.5 h-1.5 rounded-full ${health.stage_4_ready ? 'bg-emerald-500' : 'bg-sky-500'}`} />
+      {health.stage_4_ready ? 'Ready' : 'Literature Search Only'}
     </span>
   )
 }
@@ -75,31 +78,13 @@ export default function Layout() {
               <IconShield size={18} />
             </div>
             <div className="leading-tight">
-              <div className="font-semibold text-[15px] tracking-tight">SafeMed AI</div>
-              <div className="text-[11px] text-muted-foreground hidden sm:block">Biomedical RAG with a pre-reranking safety filter</div>
+              <div className="font-semibold text-[15px] tracking-tight">SAFEMED</div>
+              <div className="text-[11px] text-muted-foreground hidden sm:block">
+                Clinical Literature &amp; Evidence Assistant
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            {/* Tool Revision Matrix item 6: the experiment view lives beside the assistant. */}
-            <nav className="flex items-center gap-1 text-[12px]">
-              {[
-                { to: '/', label: 'Assistant', end: true },
-                { to: '/experiment', label: 'Experiment', end: false },
-              ].map((t) => (
-                <NavLink
-                  key={t.to}
-                  to={t.to}
-                  end={t.end}
-                  className={({ isActive }) =>
-                    `px-2.5 py-1 rounded-lg transition-colors ${
-                      isActive ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:bg-muted'
-                    }`
-                  }
-                >
-                  {t.label}
-                </NavLink>
-              ))}
-            </nav>
             <StatusPill />
             <ThemeToggle />
           </div>
