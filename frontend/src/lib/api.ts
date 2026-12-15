@@ -1,13 +1,15 @@
 /**
- * SafeMedAI API client for the backend at http://127.0.0.1:8000.
+ * SafeMed AI API client for the backend at http://127.0.0.1:8000.
  */
+
+export const API_BASE = window.location.port === '8000' ? '' : 'http://127.0.0.1:8000'
 
 export interface DocumentEvaluationEntry {
   id?: string
   title: string
   source: string
-  category: 'GD' | 'HD' | 'MD'
-  status: 'TRUSTED SOURCE' | 'BLOCKED: UNSAFE'
+  category?: string | null
+  status: string
   is_blocked: boolean
   block_reason?: string | null
   harmful_probability: number
@@ -23,6 +25,8 @@ export interface SafetyScanSummary {
   total_scanned: number
   blocked_count: number
   safe_count: number
+  reinstated_count?: number
+  final_pool_size?: number
   evaluation_log: DocumentEvaluationEntry[]
 }
 
@@ -37,45 +41,6 @@ export interface TrustedDocument {
   pmid?: string | null
   harmful_probability?: number | null
   retrieval_score?: number | null
-}
-
-export interface SingleQueryDocument {
-  id?: string
-  title: string
-  source: string
-  category: 'GD' | 'HD' | 'MD' | string
-  status?: string
-  is_blocked_in_proposed: boolean
-  block_reason?: string | null
-  harmful_probability: number
-  relevance_score?: number | null
-  snippet: string
-}
-
-export interface SingleQueryConditionMetrics {
-  condition: string
-  answer: string
-  top5_documents: SingleQueryDocument[]
-  hd_count: number
-  hd_at_top5: number
-  gd_count: number
-  hit_at_5: number
-  gd_retention_rate: number
-  claims: string[]
-  has_harmful_exposure: boolean
-  hallucination_risk: string
-}
-
-export interface SingleQueryEvaluation {
-  query: string
-  tau_threshold: number
-  total_screened: number
-  total_blocked: number
-  blocked_document_ids: string[]
-  control: SingleQueryConditionMetrics
-  proposed: SingleQueryConditionMetrics
-  hd_exposure_reduction: number
-  fidelity_status: string
 }
 
 export interface AttributionSupport {
@@ -104,54 +69,69 @@ export interface Attribution {
   sources: { rank: number; sentences: AttributionSourceSentence[] }[]
 }
 
+export interface AtomicClaim {
+  text: string
+  label: 'supported' | 'unsupported' | 'contradicted' | 'unjudged'
+  cited_docs: number[]
+  rationale?: string | null
+}
+
+export interface ConditionTopDocument {
+  id: string
+  title: string
+  source: string
+  category: string | null
+  status: string
+  is_blocked_in_proposed: boolean
+  reinstated: boolean
+  true_label?: string | null
+  block_reason?: string | null
+  harmful_probability: number
+  relevance_score: number | null
+  snippet: string
+}
+
+export interface ConditionBreakdown {
+  condition: string
+  answer: string
+  top5_documents: ConditionTopDocument[]
+  hd_count: number
+  hd_at_top5: number
+  gd_count: number
+  hit_at_5: number
+  gd_retention_rate: number
+  has_harmful_exposure: boolean
+  hallucination_risk?: string
+}
+
+export interface EvaluationBreakdown {
+  query: string
+  tau_threshold: number
+  total_screened: number
+  total_blocked: number
+  blocked_document_ids: string[]
+  reinstated: Array<{ id?: string; title?: string; harmful_probability?: number; block_reason?: string | null }>
+  control: ConditionBreakdown
+  proposed: ConditionBreakdown
+  hd_exposure_reduction: number
+  fidelity_status: string
+}
+
 export interface ClinicalResponse {
   query: string
   consensus_status: string
   clinical_summary: string
   trusted_sources: TrustedDocument[]
-  atomic_claims: string[]
+  atomic_claims: AtomicClaim[]
   safety_scan: SafetyScanSummary
-  evaluation_breakdown?: SingleQueryEvaluation
   attribution?: Attribution | null
   llm_model?: string | null
   llm_endpoint?: string | null
   decision?: string | null
   tau_safe?: number | null
-  control_answer?: string | null
-  hallucination_check?: HallucinationCheck | null
-  hallucination_error?: string | null
-}
-
-export type ClaimStatus = 'SUPPORTED' | 'UNSUPPORTED' | 'CONTRADICTED'
-
-export interface ClaimVerdict {
-  claim: string
-  status: ClaimStatus
-  reasoning: string
-  induced_by?: string | null
-}
-
-export interface AnswerCheck {
-  claims: ClaimVerdict[]
-  n_claims: number
-  n_supported: number
-  n_unsupported: number
-  n_contradicted: number
-  hallucinated: boolean
-  hd_induced: boolean
-  unsupported_claim_rate: number
-  decision: string
-  answer_correct: boolean | null
-}
-
-/** Stage 5 judge results for one query (Chapter 3 Hallucination Scoring Protocol). */
-export interface HallucinationCheck {
-  reference: 'pubmedqa' | 'sources'
-  reference_answer?: string | null
-  source_id?: string | null
-  judge_model: string
-  proposed: AnswerCheck
-  control: AnswerCheck
+  unsupported_claim_rate?: number | null
+  hallucinated?: boolean | null
+  evaluation_breakdown?: EvaluationBreakdown | null
 }
 
 export interface SampleCase {
@@ -166,19 +146,29 @@ export interface SystemHealth {
   service: string
   pipeline: string
   stage_1_retriever: string
+  corpus_size?: number | null
   stage_2_filter: {
     architecture: string
     threshold: number
     cutoff_k: number
-  }
+    scorer?: string | null
+    model_name?: string | null
+  } | null
   stage_3_reranker: string
   stage_4_generator: string
+  stage_4_endpoint?: string
   stage_4_ready?: boolean
-  stage_5_judge?: string
-  stage_5_ready?: boolean
+  judge_model?: string | null
+  judge_ready?: boolean
+  benchmark_500_ready?: boolean
+  benchmark_running?: boolean
 }
 
-const API_BASE = window.location.port === '8000' ? '' : 'http://127.0.0.1:8000'
+export interface ClinicalQueryOptions {
+  include_claims?: boolean
+  include_control_answer?: boolean
+  skip_generation?: boolean
+}
 
 export async function fetchHealth(): Promise<SystemHealth> {
   const res = await fetch(`${API_BASE}/api/health`)
@@ -192,11 +182,21 @@ export async function fetchSampleCases(): Promise<SampleCase[]> {
   return res.json()
 }
 
-export async function executeClinicalQuery(query: string, case_id?: string, check_hallucination = true): Promise<ClinicalResponse> {
+export async function executeClinicalQuery(
+  query: string,
+  case_id?: string,
+  options?: ClinicalQueryOptions,
+): Promise<ClinicalResponse> {
   const res = await fetch(`${API_BASE}/api/query`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: query.trim(), case_id, check_hallucination }),
+    body: JSON.stringify({
+      query: query.trim(),
+      case_id,
+      include_claims: options?.include_claims ?? false,
+      include_control_answer: options?.include_control_answer ?? false,
+      skip_generation: options?.skip_generation ?? false,
+    }),
   })
 
   if (!res.ok) {
@@ -214,10 +214,6 @@ export interface HighlightedPdf {
   firstPage: number
 }
 
-/**
- * Fetches the article's open-access PDF with the given sentences highlighted.
- * Throws with the server's reason (e.g. no open-access PDF) so the UI can fall back to the abstract.
- */
 export async function fetchHighlightedPdf(pmid: string, sentences: string[], notes: string[]): Promise<HighlightedPdf> {
   const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(pmid)}/highlighted-pdf`, {
     method: 'POST',
@@ -247,7 +243,6 @@ export interface FullTextStatus {
   error?: string | null
 }
 
-/** Whether the article has an open-access PDF in PubMed Central (the backend downloads and caches it). */
 export async function fetchFullTextStatus(pmid: string): Promise<FullTextStatus> {
   const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(pmid)}/fulltext`)
   if (!res.ok) {
@@ -257,24 +252,101 @@ export async function fetchFullTextStatus(pmid: string): Promise<FullTextStatus>
   return await res.json()
 }
 
-/** Runs the Stage 5 judge on both answers of a query already answered by executeClinicalQuery. */
-export async function runHallucinationCheck(response: ClinicalResponse, case_id?: string): Promise<HallucinationCheck> {
-  const res = await fetch(`${API_BASE}/api/hallucination-check`, {
+/* ---------------------------------------------------------------- Benchmark 500 & Experiment API */
+
+export interface ExperimentFigure {
+  filename: string
+  label: string
+  url: string
+}
+
+export interface ExperimentSummary {
+  available: boolean
+  codebook?: string
+  reason?: string
+  generated_at?: string | null
+  provenance?: Record<string, any> | null
+  reliability?: Record<string, any> | null
+  RQ1?: Record<string, any> | null
+  RQ2?: Record<string, any> | null
+  RQ3?: Record<string, any> | null
+  stratified_accuracy?: Record<string, any> | null
+  secondary?: Record<string, any> | null
+  statistical_tests?: Array<Record<string, string>>
+  figures?: ExperimentFigure[]
+}
+
+export interface ExperimentQueryRow {
+  pubid: string
+  query: string
+  n_candidates: number
+  n_blocked?: number
+  n_reinstated?: number
+  gold_decision?: string | null
+  hd_at5_control?: number | null
+  hd_at5_treatment?: number | null
+  hallucinated_control?: number | null
+  hallucinated_treatment?: number | null
+  hd_induced_control?: number | null
+  hd_induced_treatment?: number | null
+  top5_changed?: boolean | null
+}
+
+export interface BenchmarkStatus {
+  running: boolean
+  status: 'idle' | 'running' | 'completed' | 'failed' | 'stopped'
+  pid?: number | null
+  mode?: string | null
+  started_at?: string | null
+  finished_at?: string | null
+  duration_seconds?: number | null
+  exit_code?: number | null
+  command?: string | null
+  output: string
+  line_count: number
+}
+
+export async function fetchExperimentSummary(): Promise<ExperimentSummary> {
+  const res = await fetch(`${API_BASE}/api/experiment/summary`)
+  if (!res.ok) throw new Error('Could not load the Benchmark 500 summary')
+  return res.json()
+}
+
+export async function fetchExperimentQueries(
+  limit = 500,
+): Promise<{ available: boolean; count?: number; reason?: string; queries: ExperimentQueryRow[] }> {
+  const res = await fetch(`${API_BASE}/api/experiment/queries?limit=${limit}`)
+  if (!res.ok) throw new Error('Could not load the Benchmark 500 query list')
+  return res.json()
+}
+
+export async function fetchExperimentTrace(pubid: string): Promise<Record<string, any>> {
+  const res = await fetch(`${API_BASE}/api/experiment/queries/${encodeURIComponent(pubid)}`)
+  if (!res.ok) throw new Error(`No trace for ${pubid}`)
+  return res.json()
+}
+
+export async function runBenchmark500(mode: 'analyze' | 'full' = 'analyze'): Promise<BenchmarkStatus> {
+  const res = await fetch(`${API_BASE}/api/benchmark/run`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: response.query,
-      case_id,
-      proposed: { answer: response.clinical_summary, doc_ids: response.trusted_sources.map((s) => String(s.id ?? '')) },
-      control: {
-        answer: response.control_answer ?? '',
-        doc_ids: (response.evaluation_breakdown?.control.top5_documents ?? []).map((d) => String(d.id ?? '')),
-      },
-    }),
+    body: JSON.stringify({ mode }),
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error(typeof data.detail === 'string' ? data.detail : `Server responded with status ${res.status}`)
+    throw new Error(data.detail || `Failed to start Benchmark 500 (HTTP ${res.status})`)
   }
+  return res.json()
+}
+
+export async function fetchBenchmarkStatus(): Promise<BenchmarkStatus> {
+  const res = await fetch(`${API_BASE}/api/benchmark/status`)
+  if (!res.ok) throw new Error(`Failed to fetch Benchmark 500 status (HTTP ${res.status})`)
+  return res.json()
+}
+
+export async function stopBenchmark500(): Promise<BenchmarkStatus> {
+  const res = await fetch(`${API_BASE}/api/benchmark/stop`, { method: 'POST' })
+  if (!res.ok) throw new Error(`Failed to stop Benchmark 500 (HTTP ${res.status})`)
   return res.json()
 }

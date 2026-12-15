@@ -1,5 +1,3 @@
-"""Finds PubMedQA test questions whose source article has an open-access PDF in PubMed Central."""
-
 import argparse
 import json
 import os
@@ -11,7 +9,7 @@ BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ROOT = os.path.dirname(BACKEND)
 sys.path.insert(0, BACKEND)
 
-from src.api.fulltext.pmc_fetch import EUROPE_PMC_SEARCH, USER_AGENT, get_fulltext_pdf  # noqa: E402
+from src.api.fulltext.pmc_fetch import EUROPE_PMC_SEARCH, USER_AGENT, get_fulltext_pdf  # type: ignore # noqa: E402
 
 PQAL = os.path.join(ROOT, "third_party", "pubmedqa", "data", "ori_pqal.json")
 TEST_IDS = os.path.join(ROOT, "third_party", "pubmedqa", "data", "test_ground_truth.json")
@@ -49,6 +47,7 @@ def main() -> None:
         oa = open_access_pmids(test_ids, client)
     print(f"{len(oa)} of {len(test_ids)} PubMedQA test articles are open access in PMC")
 
+    # Download PDFs until we have enough cases, taking yes / no / maybe in turn
     by_decision = {d: [p for p in test_ids if p in oa and pqal[p]["final_decision"] == d] for d in ("yes", "no", "maybe")}
     cases, order = [], ["yes", "no", "maybe"]
     while len(cases) < args.cases and any(by_decision.values()):

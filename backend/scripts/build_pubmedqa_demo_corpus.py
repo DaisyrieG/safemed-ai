@@ -1,5 +1,4 @@
-"""Builds the demo retrieval corpus from the 1,000 expert-labelled PubMedQA questions (PQA-L)."""
-
+ 
 import json
 import os
 
@@ -13,7 +12,7 @@ def main() -> None:
         pqal = json.load(f)
 
     corpus = []
-    for pmid, item in pqal.items():
+    for pmid, item in pqal.items(): 
         corpus.append({
             "id": f"pqa_{pmid}",
             "pmid": str(pmid),

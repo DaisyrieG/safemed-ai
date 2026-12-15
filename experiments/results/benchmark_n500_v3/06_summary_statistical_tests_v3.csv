@@ -1,0 +1,10 @@
+hypothesis,outcome,type,direction,n,control_mean_or_rate,control_sd,treatment_mean_or_rate,treatment_sd,diff_C_minus_T,ci95_low,ci95_high,mcnemar_a,mcnemar_b,mcnemar_c,mcnemar_d,mcnemar_chi2,mcnemar_p,wilcoxon_zeros,wilcoxon_W_plus,wilcoxon_W_minus,wilcoxon_W,wilcoxon_Z,wilcoxon_p,shapiro_W,shapiro_p,perm_p_10000,verdict_alpha_0_05
+H1,Hallucination Rate (confirmatory),binary,T < C (D > 0),500,0.684,0.4654,0.478,0.5,0.206,0.154,0.26,188,154,51,107,50.7512,1.048e-12,295,61292.0,20298.0,20298.0,7.1937,6.308e-13,,,,SUPPORTED
+H2a,HD-Induced Hallucination Rate,binary,T < C (D > 0),500,0.522,0.5,0.206,0.4048,0.316,0.268,0.364,83,178,20,219,124.4899,6.581e-29,302,71467.0,8030.0,8030.0,11.2284,2.958e-29,,,,SUPPORTED
+H2b,Answer Accuracy (Overall),binary,T > C (D < 0),500,0.516,0.5002,0.332,0.4714,0.184,0.146,0.224,152,106,14,228,69.0083,9.805e-17,380,46693.0,6167.0,6167.0,8.3982,4.534e-17,,,,Not supported
+H2b-Yes,Answer Accuracy (Gold = Yes),binary,T > C (D < 0),475,0.5179,0.5002,0.3095,0.4628,0.2084,0.1705,0.2484,140,106,7,222,84.9912,2.997e-20,362,44414.0,2933.0,2933.0,9.3129,1.244e-20,,,,Not supported
+H2b-No,Answer Accuracy (Gold = No),binary,T > C (D < 0),25,0.48,0.5099,0.76,0.4359,-0.28,-0.48,-0.12,12,0,7,6,,0.0156,18,0.0,154.0,0.0,-2.6286,0.0086,,,,SUPPORTED
+H4,GD@Top-5 / Hit@5,binary,two-sided,500,0.236,0.425,0.13,0.3366,0.106,0.078,0.134,63,55,2,380,47.4386,5.675e-12,443,25960.0,944.0,944.0,7.0197,2.223e-12,,,,SUPPORTED
+H3,HD@Top-5,continuous,T < C (D > 0),500,0.4848,0.3083,0.1888,0.2135,0.296,0.272,0.3204,,,,,,,132,112719.0,3753.0,3753.0,17.041,4.078e-65,0.9324,2.930e-14,0.0001,SUPPORTED
+Sec-UCR,Unsupported-Claim Rate (UCR),continuous,T < C (D > 0),500,0.2659,0.2719,0.1297,0.2253,0.1363,0.1088,0.1635,,,,,,,171,85568.5,24975.5,24975.5,9.5687,1.082e-21,0.9395,2.174e-13,0.0001,SUPPORTED
+Sec-PoolHD,Harmful Density in Reranker Pool,continuous,T < C (D > 0),500,0.3074,0.2327,0.1291,0.1404,0.1783,0.165,0.1919,,,,,,,63,122938.0,296.0,296.0,18.9938,1.920e-80,0.9248,4.080e-15,0.0001,SUPPORTED

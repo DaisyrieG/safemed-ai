@@ -6,7 +6,7 @@ import threading
 import numpy as np
 import pytest
 
-from src.stage1_retriever.live_pubmed import LivePubMedError, LivePubMedRetriever, keyword_query, parse_pubmed_xml
+from src.rag.live_pubmed import LivePubMedError, LivePubMedRetriever, keyword_query, parse_pubmed_xml
 
 XML = """<PubmedArticleSet>
 <PubmedArticle><MedlineCitation><PMID>111</PMID><Article><Journal><Title>Heart J</Title>

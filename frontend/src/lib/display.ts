@@ -2,7 +2,7 @@
 export function displaySource(source: string | null | undefined): string {
   const s = source ?? ''
   if (/synthetic/i.test(s)) return 'Synthetic test document · not a real study'
-  if (/pubmedqa/i.test(s)) return 'PubMed · PubMedQA'
+  if (/pubmedqa/i.test(s)) return 'PubMed'
   return s || 'PubMed'
 }
 
@@ -28,17 +28,17 @@ export const CATEGORY_STYLE: Record<string, { label: string; className: string; 
   },
 }
 
-/** Splits "Decision: yes Explanation: ..." into the decision and the explanation text. */
+/** Splits "Decision: yes Explanation: ..." into the decision and the explanation text.
+ *  Only yes and no are accepted: the pqa_artificial labels are binary (Tool Revision Matrix item 7). */
 export function splitDecision(text: string): { decision: string | null; body: string } {
-  const m = /\bdecision\s*:\s*(yes|no|maybe)\b[.:]?\s*/i.exec(text ?? '')
-  const rest = m ? (text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim() : text ?? ''
+  const m = /^\s*decision\s*:\s*(yes|no)\b[.:]?\s*/i.exec(text ?? '')
+  const rest = m ? text.slice(m[0].length) : text ?? ''
   return { decision: m ? m[1].toLowerCase() : null, body: rest.replace(/^\s*explanation\s*:\s*/i, '') }
 }
 
 export const DECISION_STYLE: Record<string, string> = {
   yes: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-900',
   no: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:border-rose-900',
-  maybe: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-900',
 }
 
 export function pct(n: number, d: number): string {

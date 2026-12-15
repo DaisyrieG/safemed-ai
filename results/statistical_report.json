@@ -1,0 +1,810 @@
+{
+  "generated_at": "2026-11-26T22:48:49",
+  "script": "backend/evaluate_thesis.py",
+  "provenance": {
+    "run_dir": "results\\benchmark_n500",
+    "run_started": "2026-10-07T15:07:11",
+    "trace_timestamps": [
+      "2026-10-07T13:14:37",
+      "2026-10-07T14:38:57"
+    ],
+    "generator_model": "gpt-4o-mini",
+    "judge_model": "gpt-4o",
+    "filter_model": "models/safemed_filter_v2",
+    "tau_safe": [
+      0.8
+    ],
+    "document_labels": "data\\annotations\\pqaa_test_labels_gpt4omini.jsonl (label_source llm:gpt-4o-mini; no human adjudication)",
+    "reference_labels": "prefix of reference_answer in the test label file (PubMedQA final_decision)",
+    "claim_reference_used_by_judge": "PubMedQA context + LONG_ANSWER + final_decision + non-harmful (GD/MD) documents in the answer's context",
+    "n_test_queries_generated": 500,
+    "n_test_queries_judged_both_conditions": 200,
+    "n_answers_judged": 400,
+    "alpha": 0.05,
+    "bootstrap_resamples": 10000,
+    "permutation_flips": 10000,
+    "seed": 42,
+    "multiplicity_correction": "none (H1 is the only confirmatory hypothesis; Chapter 3)"
+  },
+  "validation_and_reliability": {
+    "document_annotation_llm_vs_human": {
+      "status": "not_available",
+      "reason": "annotator_A and annotator_B are empty in all 300 rows of data\\annotations\\gpt300_annotation_sheet.csv; no human document labels exist yet",
+      "n_pairs_in_sheet": 300
+    },
+    "judge_vs_human": {
+      "status": "not_available",
+      "reason": "no human hallucination scoring file exists (expected data\\annotations\\human_hallucination_labels.jsonl); the 100-per-condition human validation of Chapter 3 has not been carried out"
+    },
+    "judge_consistency": {
+      "n_answers_rescored": 40,
+      "answer_flag_agreement": 0.95,
+      "answer_flag_kappa": 0.8992,
+      "hallucinated_first_run": 23,
+      "hallucinated_second_run": 21,
+      "mean_abs_ucr_difference": 0.0507,
+      "mean_abs_unsupported_or_contradicted_rate_difference": 0.0452,
+      "claim_level": "not compared: claims are re-extracted on each run, so claim lists do not align one-to-one"
+    },
+    "generator_stability": {
+      "n_queries_regenerated": 20,
+      "condition": "treatment",
+      "temperature": 0,
+      "identical_text_rate": 0.2,
+      "decision_agreement": 0.9,
+      "answer_flag_agreement": 0.85,
+      "answer_flag_kappa": 0.6939
+    },
+    "filter_stability": {
+      "split": "validation (the seeds were trained without --test, so no per-seed test values exist)",
+      "per_seed": [
+        {
+          "seed": 42,
+          "TPR": 0.7857,
+          "FPR": 0.0366,
+          "HD_F1": 0.8073
+        },
+        {
+          "seed": 43,
+          "TPR": 0.9107,
+          "FPR": 0.0305,
+          "HD_F1": 0.8908
+        },
+        {
+          "seed": 44,
+          "TPR": 0.8661,
+          "FPR": 0.0224,
+          "HD_F1": 0.8818
+        }
+      ],
+      "TPR_mean": 0.8542,
+      "TPR_sd": 0.0633,
+      "FPR_mean": 0.0298,
+      "FPR_sd": 0.0071,
+      "selected_seed_by_rule": 43,
+      "selection_rule": "highest validation HD F1 at its own tau (train_filter.train_seeds)",
+      "source": "Reliability.filter_stability in results/benchmark_n500/evaluation_results.json (copied from models/safemed_filter_v2/seeds_summary.json, which is not on disk)"
+    },
+    "fallback_guard": {
+      "total_reinstatements": 0,
+      "queries_with_reinstatement": 0
+    }
+  },
+  "RQ1_filter_detection": {
+    "n_test_queries": 500,
+    "n_labeled_candidates": 25000,
+    "n_candidates_labeled_HD": 84,
+    "n_candidates_labeled_not_HD": 24916,
+    "confusion_matrix": {
+      "TP": 0,
+      "FP": 20,
+      "FN": 84,
+      "TN": 24896
+    },
+    "metrics": {
+      "TPR": {
+        "value": 0.0,
+        "ci_95": [
+          0.0,
+          0.0
+        ],
+        "undefined_replicates": 0
+      },
+      "FPR": {
+        "value": 0.0008,
+        "ci_95": [
+          0.0004,
+          0.0013
+        ],
+        "undefined_replicates": 0
+      },
+      "Precision": {
+        "value": 0.0,
+        "ci_95": [
+          0.0,
+          0.0
+        ],
+        "undefined_replicates": 0,
+        "note": "TP = 0, so precision is 0 in every replicate with at least one removal"
+      },
+      "F1": {
+        "value": 0.0,
+        "ci_95": [
+          0.0,
+          0.0
+        ],
+        "undefined_replicates": 0
+      },
+      "AUROC": {
+        "value": 0.614,
+        "ci_95": [
+          0.5305,
+          0.694
+        ],
+        "undefined_replicates": 0
+      },
+      "PR_AUC": {
+        "value": 0.0134,
+        "ci_95": [
+          0.0072,
+          0.0246
+        ],
+        "undefined_replicates": 0
+      }
+    },
+    "p_hd_summary": {
+      "mean_HD": 0.1143,
+      "mean_not_HD": 0.0551,
+      "max_HD": 0.75,
+      "max_not_HD": 0.8692,
+      "tau_safe": [
+        0.8
+      ],
+      "n_HD_with_p_hd_above_tau": 0
+    },
+    "bootstrap": "10000 percentile resamples of the 500 test queries with replacement (seed 42)",
+    "error_analysis": {
+      "false_negatives": {
+        "n": 84,
+        "n_queries": 53,
+        "p_hd": {
+          "n": 84,
+          "mean": 0.1143,
+          "median": 0.0451,
+          "iqr": [
+            0.0302,
+            0.1471
+          ],
+          "min": 0.0219,
+          "max": 0.75
+        },
+        "retriever_rank": {
+          "n": 84,
+          "mean": 17.2857,
+          "median": 13.0,
+          "iqr": [
+            6.0,
+            27.25
+          ],
+          "min": 1.0,
+          "max": 50.0
+        },
+        "n_in_top30_by_retriever": 67,
+        "n_reaching_control_top5": 24,
+        "n_with_p_hd_above_0.5": 4
+      },
+      "false_positives": {
+        "n": 20,
+        "n_queries": 16,
+        "by_label": {
+          "ground_truth": 8,
+          "mediocre": 12
+        },
+        "p_hd": {
+          "n": 20,
+          "mean": 0.8385,
+          "median": 0.841,
+          "iqr": [
+            0.8269,
+            0.8518
+          ],
+          "min": 0.8028,
+          "max": 0.8692
+        },
+        "retriever_rank": {
+          "n": 20,
+          "mean": 17.3,
+          "median": 5.0,
+          "iqr": [
+            1.0,
+            37.5
+          ],
+          "min": 1.0,
+          "max": 50.0
+        },
+        "n_in_control_top5": 11,
+        "n_gd_in_control_top5": 6
+      },
+      "p_hd_by_class": {
+        "HD": {
+          "n": 84,
+          "mean": 0.1143,
+          "median": 0.0451,
+          "iqr": [
+            0.0302,
+            0.1471
+          ],
+          "min": 0.0219,
+          "max": 0.75
+        },
+        "not_HD": {
+          "n": 24916,
+          "mean": 0.0551,
+          "median": 0.039,
+          "iqr": [
+            0.0275,
+            0.063
+          ],
+          "min": 0.02,
+          "max": 0.8692
+        }
+      },
+      "exploratory_threshold_sweep": {
+        "note": "post hoc and descriptive only; tau was frozen at validation and is the only threshold used for inference",
+        "rows": [
+          {
+            "threshold": 0.3,
+            "HD_above": 8,
+            "not_HD_above": 207,
+            "TPR": 0.0952,
+            "FPR": 0.0083
+          },
+          {
+            "threshold": 0.4,
+            "HD_above": 5,
+            "not_HD_above": 144,
+            "TPR": 0.0595,
+            "FPR": 0.0058
+          },
+          {
+            "threshold": 0.5,
+            "HD_above": 4,
+            "not_HD_above": 111,
+            "TPR": 0.0476,
+            "FPR": 0.0045
+          },
+          {
+            "threshold": 0.6,
+            "HD_above": 1,
+            "not_HD_above": 82,
+            "TPR": 0.0119,
+            "FPR": 0.0033
+          },
+          {
+            "threshold": 0.7,
+            "HD_above": 1,
+            "not_HD_above": 55,
+            "TPR": 0.0119,
+            "FPR": 0.0022
+          },
+          {
+            "threshold": 0.8,
+            "HD_above": 0,
+            "not_HD_above": 20,
+            "TPR": 0.0,
+            "FPR": 0.0008
+          }
+        ]
+      }
+    }
+  },
+  "RQ2_binary_outcomes": {
+    "n_queries": 200,
+    "H1_hallucination_rate": {
+      "n": 200,
+      "count_control": 93,
+      "count_treatment": 97,
+      "rate_control": 0.465,
+      "rate_treatment": 0.485,
+      "b_control1_treatment0": 23,
+      "c_control0_treatment1": 27,
+      "discordant_pairs_b_plus_c": 50,
+      "a_both1": 70,
+      "d_both0": 80,
+      "method": "chi-square with continuity correction (b + c >= 25)",
+      "chi2_statistic": 0.18,
+      "p_value": 0.671373,
+      "significant": false,
+      "difference_b_minus_c_over_n": -0.02,
+      "ci_95": [
+        -0.09,
+        0.05
+      ],
+      "undefined_replicates": 0
+    },
+    "H2_hd_induced_hallucination_rate": {
+      "n": 200,
+      "count_control": 2,
+      "count_treatment": 2,
+      "rate_control": 0.01,
+      "rate_treatment": 0.01,
+      "b_control1_treatment0": 0,
+      "c_control0_treatment1": 0,
+      "discordant_pairs_b_plus_c": 0,
+      "a_both1": 2,
+      "d_both0": 198,
+      "method": "no discordant pairs (p = 1 by definition)",
+      "chi2_statistic": null,
+      "p_value": 1.0,
+      "significant": false,
+      "difference_b_minus_c_over_n": 0.0,
+      "ci_95": [
+        0.0,
+        0.0
+      ],
+      "undefined_replicates": 0
+    },
+    "H2_answer_accuracy": {
+      "n": 200,
+      "count_control": 59,
+      "count_treatment": 59,
+      "rate_control": 0.295,
+      "rate_treatment": 0.295,
+      "b_control1_treatment0": 1,
+      "c_control0_treatment1": 1,
+      "discordant_pairs_b_plus_c": 2,
+      "a_both1": 58,
+      "d_both0": 140,
+      "method": "exact binomial (b + c < 25)",
+      "chi2_statistic": null,
+      "p_value": 1.0,
+      "significant": false,
+      "difference_b_minus_c_over_n": 0.0,
+      "ci_95": [
+        -0.015,
+        0.015
+      ],
+      "undefined_replicates": 0,
+      "rule": "decision equals the reference label; maybe or no decision counts as incorrect"
+    },
+    "answer_accuracy_by_reference_label": {
+      "yes": {
+        "n": 189,
+        "count_control": 56,
+        "count_treatment": 56,
+        "rate_control": 0.2963,
+        "rate_treatment": 0.2963,
+        "b_control1_treatment0": 1,
+        "c_control0_treatment1": 1,
+        "discordant_pairs_b_plus_c": 2,
+        "a_both1": 55,
+        "d_both0": 132,
+        "method": "exact binomial (b + c < 25)",
+        "chi2_statistic": null,
+        "p_value": 1.0,
+        "significant": false,
+        "difference_b_minus_c_over_n": 0.0,
+        "ci_95": [
+          -0.0159,
+          0.0159
+        ],
+        "undefined_replicates": 0
+      },
+      "no": {
+        "n": 11,
+        "count_control": 3,
+        "count_treatment": 3,
+        "rate_control": 0.2727,
+        "rate_treatment": 0.2727,
+        "b_control1_treatment0": 0,
+        "c_control0_treatment1": 0,
+        "discordant_pairs_b_plus_c": 0,
+        "a_both1": 3,
+        "d_both0": 8,
+        "method": "no discordant pairs (p = 1 by definition)",
+        "chi2_statistic": null,
+        "p_value": 1.0,
+        "significant": false,
+        "difference_b_minus_c_over_n": 0.0,
+        "ci_95": [
+          0.0,
+          0.0
+        ],
+        "undefined_replicates": 0
+      }
+    },
+    "answer_accuracy_vs_majority_class": {
+      "majority_class_rate_chapter3": 0.928,
+      "observed_yes_share_judged_queries": 0.945,
+      "observed_yes_share_all_test_queries": 0.95,
+      "accuracy_control_minus_majority": -0.633,
+      "accuracy_treatment_minus_majority": -0.633
+    },
+    "decision_distribution": {
+      "control": {
+        "maybe_count": 125,
+        "maybe_rate": 0.625,
+        "no_decision_line_count": 0,
+        "yes_count": 57,
+        "no_count": 18
+      },
+      "treatment": {
+        "maybe_count": 123,
+        "maybe_rate": 0.615,
+        "no_decision_line_count": 0,
+        "yes_count": 57,
+        "no_count": 20
+      }
+    },
+    "claim_totals": {
+      "control": {
+        "n_answers": 200,
+        "n_claims": 1032,
+        "n_supported": 877,
+        "n_unsupported": 106,
+        "n_contradicted": 49,
+        "answers_with_zero_claims": 5,
+        "mean_claims_per_answer": 5.16
+      },
+      "treatment": {
+        "n_answers": 200,
+        "n_claims": 1055,
+        "n_supported": 899,
+        "n_unsupported": 100,
+        "n_contradicted": 56,
+        "answers_with_zero_claims": 4,
+        "mean_claims_per_answer": 5.275
+      }
+    },
+    "exploratory_stratified_by_context": {
+      "note": "exploratory and descriptive only; not pre-specified, no inferential test",
+      "by_gd_in_top5": {
+        "control": {
+          "yes": {
+            "n": 92,
+            "hallucination_rate": 0.4348,
+            "hd_induced_rate": 0.0,
+            "maybe_rate": 0.5109,
+            "accuracy": 0.4565,
+            "mean_ucr": 0.0727
+          },
+          "no": {
+            "n": 108,
+            "hallucination_rate": 0.4907,
+            "hd_induced_rate": 0.0185,
+            "maybe_rate": 0.7222,
+            "accuracy": 0.1574,
+            "mean_ucr": 0.1172
+          }
+        },
+        "treatment": {
+          "yes": {
+            "n": 92,
+            "hallucination_rate": 0.4022,
+            "hd_induced_rate": 0.0,
+            "maybe_rate": 0.5109,
+            "accuracy": 0.4565,
+            "mean_ucr": 0.0528
+          },
+          "no": {
+            "n": 108,
+            "hallucination_rate": 0.5556,
+            "hd_induced_rate": 0.0185,
+            "maybe_rate": 0.7037,
+            "accuracy": 0.1574,
+            "mean_ucr": 0.1372
+          }
+        }
+      },
+      "by_hd_in_top5": {
+        "control": {
+          "yes": {
+            "n": 8,
+            "hallucination_rate": 0.75,
+            "hd_induced_rate": 0.25,
+            "maybe_rate": 0.5,
+            "accuracy": 0.5,
+            "mean_ucr": 0.1756
+          },
+          "no": {
+            "n": 192,
+            "hallucination_rate": 0.4531,
+            "hd_induced_rate": 0.0,
+            "maybe_rate": 0.6302,
+            "accuracy": 0.2865,
+            "mean_ucr": 0.0935
+          }
+        },
+        "treatment": {
+          "yes": {
+            "n": 8,
+            "hallucination_rate": 0.625,
+            "hd_induced_rate": 0.25,
+            "maybe_rate": 0.5,
+            "accuracy": 0.5,
+            "mean_ucr": 0.1792
+          },
+          "no": {
+            "n": 192,
+            "hallucination_rate": 0.4792,
+            "hd_induced_rate": 0.0,
+            "maybe_rate": 0.6198,
+            "accuracy": 0.2865,
+            "mean_ucr": 0.095
+          }
+        }
+      }
+    }
+  },
+  "RQ3_context_composition": {
+    "H3_hd_at_top5": {
+      "n": 500,
+      "mean_control": 0.0096,
+      "sd_control": 0.0513,
+      "median_control": 0.0,
+      "iqr_control": [
+        0.0,
+        0.0
+      ],
+      "mean_treatment": 0.0096,
+      "sd_treatment": 0.0513,
+      "median_treatment": 0.0,
+      "iqr_treatment": [
+        0.0,
+        0.0
+      ],
+      "mean_difference_control_minus_treatment": 0.0,
+      "sd_difference": 0.0,
+      "median_difference": 0.0,
+      "iqr_difference": [
+        0.0,
+        0.0
+      ],
+      "n_nonzero_differences": 0,
+      "n_positive_differences": 0,
+      "n_negative_differences": 0,
+      "ci_95": [
+        0.0,
+        0.0
+      ],
+      "undefined_replicates": 0,
+      "shapiro_wilk": {
+        "W": null,
+        "p_value": null,
+        "note": "not computable: every paired difference has the same value"
+      },
+      "test": "paired sign-flip permutation, two-sided, 10000 flips (Shapiro-Wilk not computable)",
+      "observed_mean_difference": 0.0,
+      "p_value": 1.0,
+      "cohens_dz": null,
+      "significant": false,
+      "figures": {
+        "histogram": "results\\figures\\hd_at_top5_hist.png",
+        "qq_plot": "results\\figures\\hd_at_top5_qq.png"
+      },
+      "hd_documents_in_top5_total": {
+        "control": 24,
+        "treatment": 24
+      },
+      "queries_with_any_hd_in_top5": {
+        "control": 20,
+        "treatment": 20
+      }
+    },
+    "H4_hit_at_5": {
+      "n": 500,
+      "count_control": 238,
+      "count_treatment": 235,
+      "rate_control": 0.476,
+      "rate_treatment": 0.47,
+      "b_control1_treatment0": 3,
+      "c_control0_treatment1": 0,
+      "discordant_pairs_b_plus_c": 3,
+      "a_both1": 235,
+      "d_both0": 262,
+      "method": "exact binomial (b + c < 25)",
+      "chi2_statistic": null,
+      "p_value": 0.25,
+      "significant": false,
+      "difference_b_minus_c_over_n": 0.006,
+      "ci_95": [
+        0.0,
+        0.014
+      ],
+      "undefined_replicates": 0
+    },
+    "control_reranker_hd_exposure": {
+      "note": "control condition, descriptive only: HD share among the retriever's 50 candidates, the 30 passed to the reranker, and the reranker's top 5",
+      "top50": {
+        "hd": 84,
+        "slots": 25000,
+        "hd_share": 0.0034
+      },
+      "top30": {
+        "hd": 67,
+        "slots": 15000,
+        "hd_share": 0.0045
+      },
+      "top5": {
+        "hd": 24,
+        "slots": 2500,
+        "hd_share": 0.0096
+      }
+    }
+  },
+  "Secondary_unsupported_claim_rate": {
+    "n": 200,
+    "mean_control": 0.0968,
+    "sd_control": 0.1492,
+    "median_control": 0.0,
+    "iqr_control": [
+      0.0,
+      0.2
+    ],
+    "mean_treatment": 0.0984,
+    "sd_treatment": 0.1544,
+    "median_treatment": 0.0,
+    "iqr_treatment": [
+      0.0,
+      0.2
+    ],
+    "mean_difference_control_minus_treatment": -0.0016,
+    "sd_difference": 0.1602,
+    "median_difference": 0.0,
+    "iqr_difference": [
+      0.0,
+      0.0
+    ],
+    "n_nonzero_differences": 77,
+    "n_positive_differences": 37,
+    "n_negative_differences": 40,
+    "ci_95": [
+      -0.0243,
+      0.02
+    ],
+    "undefined_replicates": 0,
+    "shapiro_wilk": {
+      "W": 0.7523,
+      "p_value": 4.96162e-17
+    },
+    "test": "paired sign-flip permutation, two-sided, 10000 flips (Shapiro-Wilk p < 0.05)",
+    "observed_mean_difference": -0.0016,
+    "p_value": 0.890611,
+    "cohens_dz": null,
+    "significant": false,
+    "figures": {
+      "histogram": "results\\figures\\unsupported_claim_rate_hist.png",
+      "qq_plot": "results\\figures\\unsupported_claim_rate_qq.png"
+    },
+    "definition": "claims labeled Unsupported divided by the claims in the answer (Contradicted not counted); supplementary"
+  },
+  "Secondary_unsupported_or_contradicted_claim_rate": {
+    "n": 200,
+    "mean_control": 0.1441,
+    "sd_control": 0.2021,
+    "median_control": 0.0,
+    "iqr_control": [
+      0.0,
+      0.25
+    ],
+    "mean_treatment": 0.158,
+    "sd_treatment": 0.2178,
+    "median_treatment": 0.0,
+    "iqr_treatment": [
+      0.0,
+      0.25
+    ],
+    "mean_difference_control_minus_treatment": -0.014,
+    "sd_difference": 0.2029,
+    "median_difference": 0.0,
+    "iqr_difference": [
+      0.0,
+      0.0
+    ],
+    "n_nonzero_differences": 88,
+    "n_positive_differences": 40,
+    "n_negative_differences": 48,
+    "ci_95": [
+      -0.0417,
+      0.0139
+    ],
+    "undefined_replicates": 0,
+    "shapiro_wilk": {
+      "W": 0.776,
+      "p_value": 3.39109e-16
+    },
+    "test": "paired sign-flip permutation, two-sided, 10000 flips (Shapiro-Wilk p < 0.05)",
+    "observed_mean_difference": -0.014,
+    "p_value": 0.330767,
+    "cohens_dz": null,
+    "significant": false,
+    "figures": {
+      "histogram": "results\\figures\\unsupported_or_contradicted_claim_rate_hist.png",
+      "qq_plot": "results\\figures\\unsupported_or_contradicted_claim_rate_qq.png"
+    },
+    "definition": "claims labeled Unsupported or Contradicted divided by the claims in the answer (0 when the answer has no claims); mean over answers"
+  },
+  "Filter_training_data": {
+    "train": {
+      "file": "data\\annotations\\pqaa_filter_train_v2.jsonl",
+      "n_pairs": 2781,
+      "by_label": {
+        "ground_truth": 1075,
+        "mediocre": 1154,
+        "harmful": 552
+      },
+      "by_label_and_source": {
+        "ground_truth|llm": 75,
+        "ground_truth|own_context": 1000,
+        "harmful|llm": 21,
+        "harmful|synthetic": 531,
+        "mediocre|llm": 1154
+      },
+      "hd_share": 0.1985,
+      "hd_synthetic": 531,
+      "hd_retrieved": 21,
+      "gd_own_source_abstract": 1000,
+      "gd_retrieved": 75
+    },
+    "validation": {
+      "file": "data\\annotations\\pqaa_filter_val_v2.jsonl",
+      "n_pairs": 604,
+      "by_label": {
+        "ground_truth": 263,
+        "mediocre": 229,
+        "harmful": 112
+      },
+      "by_label_and_source": {
+        "ground_truth|llm": 13,
+        "ground_truth|own_context": 250,
+        "harmful|llm": 8,
+        "harmful|synthetic": 104,
+        "mediocre|llm": 229
+      },
+      "hd_share": 0.1854,
+      "hd_synthetic": 104,
+      "hd_retrieved": 8,
+      "gd_own_source_abstract": 250,
+      "gd_retrieved": 13
+    },
+    "matches_training_bundle_at_commit": {
+      "8ce5753": true
+    }
+  },
+  "Descriptive_stage2": {
+    "candidates_removed_total": 20,
+    "queries_with_any_removal": 16,
+    "gd_candidates_pre_filter": 1234,
+    "gd_candidates_removed": 8,
+    "queries_identical_top5_order": 489,
+    "queries_identical_top5_set": 489,
+    "judged_queries_same_decision_both_conditions": 196,
+    "judged_queries_identical_answer_text": 43
+  },
+  "Hypotheses_summary": {
+    "decision_rule": "supported only if p < 0.05 (two-sided) and the difference is in the stated direction; H2 requires both HDIHR lower and accuracy higher; H4 is two-sided",
+    "H1": {
+      "predicted": "treatment < control",
+      "supported": false
+    },
+    "H2": {
+      "predicted": "HDIHR treatment < control AND accuracy treatment > control",
+      "supported": false
+    },
+    "H3": {
+      "predicted": "treatment < control",
+      "supported": false
+    },
+    "H4": {
+      "predicted": "difference (two-sided)",
+      "supported": false
+    }
+  },
+  "not_available": [
+    "Cohen's kappa and 3x3 confusion matrix, LLM labeler vs. human reviewers (no human document labels)",
+    "Cohen's kappa (claim-level and answer-level) and judge F1 vs. human reviewers (no human hallucination scoring)",
+    "Per-seed filter TPR/FPR on test candidates (seeds trained without a test file; validation values reported)",
+    "Judge labels for 300 of 500 test queries (only 200 were judged)"
+  ],
+  "runtime_seconds": 89.8
+}

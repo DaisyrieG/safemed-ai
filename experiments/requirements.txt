@@ -1,0 +1,7 @@
+# SafeMed AI experiments: everything the backend needs (the experiments reuse its Stage 2 filter), plus the extras below.
+# Install from the repository root: pip install -r experiments/requirements.txt
+-r ../backend/requirements.txt
+
+tqdm>=4.70             # build_index.py progress bar
+datasets>=5.0          # build_corpus.py, only when ori_pqaa.json is absent: downloads pqa_artificial
+scikit-learn>=1.9      # stress_test_filter.py (AUROC); the benchmark's AUROC, PR-AUC and kappa are hand-written

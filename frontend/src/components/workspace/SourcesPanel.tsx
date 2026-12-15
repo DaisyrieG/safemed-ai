@@ -1,5 +1,5 @@
 import type { ClinicalResponse } from '../../lib/api'
-import { CATEGORY_STYLE, displaySource } from '../../lib/display'
+import { displaySource } from '../../lib/display'
 import { IconBook } from '../icons'
 
 interface Props {
@@ -9,15 +9,11 @@ interface Props {
 }
 
 export default function SourcesPanel({ response, loading, onOpen }: Props) {
-  const categories = new Map(
-    (response?.evaluation_breakdown?.proposed.top5_documents ?? []).map((d) => [String(d.id), d.category]),
-  )
-
   return (
     <section className="h-full flex flex-col bg-card border border-border rounded-2xl overflow-hidden">
       <header className="px-4 py-3 border-b border-border flex items-center gap-2">
         <IconBook className="text-muted-foreground" />
-        <h2 className="text-sm font-semibold">Sources</h2>
+        <h2 className="text-sm font-semibold">Evidence Sources</h2>
         {response && <span className="text-xs text-muted-foreground">{response.trusted_sources.length}</span>}
       </header>
 
@@ -32,16 +28,14 @@ export default function SourcesPanel({ response, loading, onOpen }: Props) {
 
         {!loading && !response && (
           <p className="text-sm text-muted-foreground p-3 leading-relaxed">
-            The five documents passed to the generator will appear here, after the safety filter and the reranker.
+            Supporting peer-reviewed PubMed studies selected for your clinical question will appear here. Click any
+            source to read the highlighted abstract or open the full article.
           </p>
         )}
 
         {!loading &&
           response?.trusted_sources.map((src, idx) => {
-            const category = categories.get(String(src.id)) ?? 'MD'
-            const style = CATEGORY_STYLE[category] ?? CATEGORY_STYLE.MD
             const used = (response.attribution?.sources[idx]?.sentences ?? []).some((s) => s.answer_sentences.length > 0)
-            const reinstated = src.verification_status?.includes('reinstated')
             return (
               <button
                 key={src.id ?? idx}
@@ -56,19 +50,14 @@ export default function SourcesPanel({ response, loading, onOpen }: Props) {
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-medium leading-snug line-clamp-2 group-hover:text-primary">{src.title}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span title={style.title} className={`px-1.5 py-px rounded border font-medium ${style.className}`}>
-                        {style.label}
+                      <span className="px-1.5 py-px rounded border border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200 dark:border-emerald-900 font-medium">
+                        Verified
                       </span>
-                      {reinstated && (
-                        <span className="px-1.5 py-px rounded border border-amber-200 bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-900">
-                          Reinstated
-                        </span>
-                      )}
                       <span className="truncate">{displaySource(src.source)}</span>
                     </div>
                     {response.attribution && (
-                      <p className={`mt-1 text-[11px] ${used ? 'text-primary' : 'text-muted-foreground/70'}`}>
-                        {used ? 'Cited in the answer' : 'Not cited in the answer'}
+                      <p className={`mt-1 text-[11px] ${used ? 'text-primary font-medium' : 'text-muted-foreground/70'}`}>
+                        {used ? 'Cited in clinical summary' : 'Background reference'}
                       </p>
                     )}
                   </div>

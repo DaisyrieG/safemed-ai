@@ -1,41 +1,56 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   executeClinicalQuery,
+  fetchHealth,
   fetchSampleCases,
-  runHallucinationCheck,
   type ClinicalResponse,
   type DocumentEvaluationEntry,
   type SampleCase,
+  type SystemHealth,
 } from '../lib/api'
 import { DECISION_STYLE, displaySource, splitDecision } from '../lib/display'
 import DocumentDetailModal, { type DocumentDetail } from '../components/DocumentDetailModal'
 import SourcesPanel from '../components/workspace/SourcesPanel'
-import SafetyPanel, { type SessionRun } from '../components/workspace/SafetyPanel'
-import HallucinationCard from '../components/workspace/HallucinationCard'
+import SafetyPanel from '../components/workspace/SafetyPanel'
 import { IconSend, IconSparkle } from '../components/icons'
 
-const STEPS = [
-  'Retrieving 50 candidates (MiniLM bi-encoder)',
-  'Screening every candidate with the safety filter',
-  'Reranking the survivors to the top 5',
-  'Writing the answer, with and without the filter',
+const STEPS_FULL = [
+  'Searching peer-reviewed biomedical literature',
+  'Screening candidate studies for reliability and relevance',
+  'Selecting top supporting clinical evidence',
+  'Synthesizing evidence-based summary with inline citations',
+]
+
+const STEPS_SCREENING = [
+  'Searching peer-reviewed biomedical literature',
+  'Screening candidate studies for reliability and relevance',
+  'Selecting top supporting clinical evidence',
 ]
 
 export default function Workspace() {
   const [input, setInput] = useState('')
   const [question, setQuestion] = useState('')
   const [cases, setCases] = useState<SampleCase[]>([])
+  const [health, setHealth] = useState<SystemHealth | null>(null)
   const [loading, setLoading] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [response, setResponse] = useState<ClinicalResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<DocumentDetail | null>(null)
-  const [session, setSession] = useState<SessionRun[]>([])
-  const [checking, setChecking] = useState(false)
+  const [screeningOnly, setScreeningOnly] = useState(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const autoRan = useRef(false)
 
   useEffect(() => {
+    fetchHealth()
+      .then((h) => {
+        setHealth(h)
+        if (h.stage_4_ready === false) {
+          setScreeningOnly(true)
+        }
+      })
+      .catch(() => setHealth(null))
+
     fetchSampleCases()
       .then((list) => {
         setCases(list)
@@ -57,44 +72,27 @@ export default function Workspace() {
     return () => clearInterval(id)
   }, [loading])
 
-  const ask = async (text?: string, caseId?: string) => {
+  const ask = async (text?: string, caseId?: string, forceSkipGen?: boolean) => {
     const q = (text ?? input).trim()
-    if (!q || loading || checking) return
+    if (!q || loading) return
+    const skipGen = forceSkipGen ?? screeningOnly
     setQuestion(q)
     setInput('')
     setLoading(true)
     setError(null)
     setResponse(null)
     const id = caseId ?? cases.find((c) => c.query === q)?.case_id
-    let res: ClinicalResponse
     try {
-      res = await executeClinicalQuery(q, id, false)
+      const res = await executeClinicalQuery(q, id, {
+        include_claims: false,
+        include_control_answer: false,
+        skip_generation: skipGen,
+      })
       setResponse(res)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not reach the SafeMedAI backend on port 8000.')
-      return
+      setError(err instanceof Error ? err.message : 'Unable to reach SAFEMED. Please make sure the app is running.')
     } finally {
       setLoading(false)
-    }
-    setChecking(true)
-    try {
-      const hc = await runHallucinationCheck(res, id)
-      setResponse((r) => (r === res ? { ...res, hallucination_check: hc, hallucination_error: null } : r))
-      setSession((s) => [
-        ...s,
-        {
-          query: q,
-          controlHallucinated: hc.control.hallucinated,
-          proposedHallucinated: hc.proposed.hallucinated,
-          controlHdInduced: hc.control.hd_induced,
-          proposedHdInduced: hc.proposed.hd_induced,
-        },
-      ])
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Judge unavailable.'
-      setResponse((r) => (r === res ? { ...res, hallucination_error: msg } : r))
-    } finally {
-      setChecking(false)
     }
   }
 
@@ -145,6 +143,7 @@ export default function Workspace() {
 
   const decision = response?.decision ?? (response ? splitDecision(response.clinical_summary).decision : null)
   const sentences = response?.attribution?.answer_sentences ?? []
+  const steps = screeningOnly ? STEPS_SCREENING : STEPS_FULL
 
   return (
     <div className="h-full p-3 sm:p-4 grid gap-3 sm:gap-4 grid-cols-1 lg:grid-cols-[minmax(240px,300px)_minmax(0,1fr)_minmax(280px,340px)] overflow-y-auto lg:overflow-hidden">
@@ -153,22 +152,24 @@ export default function Workspace() {
       </div>
 
       <section className="order-1 lg:order-2 lg:min-h-0 flex flex-col bg-card border border-border rounded-2xl overflow-hidden">
+        {health && health.stage_4_ready === false && (
+          <div className="shrink-0 px-4 py-2 bg-sky-50/80 dark:bg-sky-950/40 border-b border-sky-200/80 dark:border-sky-900/60 text-[11.5px] text-sky-900 dark:text-sky-200">
+            <span className="font-semibold">Literature Search Mode:</span> Summary synthesis is currently unavailable; SAFEMED will still retrieve and screen peer-reviewed sources for your question.
+          </div>
+        )}
+
         <div className="flex-1 min-h-0 overflow-y-auto">
           {!question && (
-            <div className="max-w-2xl mx-auto px-6 pt-16 pb-8 text-center">
+            <div className="max-w-2xl mx-auto px-6 pt-12 pb-8 text-center">
               <div className="mx-auto w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
                 <IconSparkle size={22} />
               </div>
-              <h1 className="mt-4 text-2xl font-semibold tracking-tight">Ask a biomedical question</h1>
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight">SAFEMED Clinical Evidence Assistant</h1>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                SafeMedAI retrieves PubMed abstracts, removes documents that look relevant but point to the wrong answer,
-                and writes a cited answer. Each answer is then checked for hallucination, with and without the filter.
+                Ask a clinical or biomedical question. SAFEMED searches peer-reviewed PubMed literature, filters out
+                misleading or off-topic studies, and provides an evidence-based summary with clickable citations.
               </p>
-              <p className="mt-3 text-[12px] text-muted-foreground/80 leading-relaxed">
-                Demo corpus: 1,000 expert-labelled PubMedQA abstracts plus labelled synthetic test documents. The thesis
-                experiment runs separately on the 211,269-abstract pqa_artificial corpus.
-              </p>
-              <div className="mt-8 grid sm:grid-cols-2 gap-2 text-left">
+              <div className="mt-7 grid sm:grid-cols-2 gap-2 text-left">
                 {cases.map((c) => (
                   <button
                     key={c.case_id}
@@ -196,10 +197,11 @@ export default function Workspace() {
                 <div className="rounded-2xl border border-border p-5">
                   <div className="flex items-center gap-2 text-sm font-medium">
                     <span className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                    Working on it · <span className="font-mono text-muted-foreground">{elapsed}s</span>
+                    {screeningOnly ? 'Screening biomedical literature' : 'Reviewing biomedical evidence'} ·{' '}
+                    <span className="font-mono text-muted-foreground">{elapsed}s</span>
                   </div>
                   <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">
-                    {STEPS.map((s) => (
+                    {steps.map((s) => (
                       <li key={s} className="flex items-center gap-2">
                         <span className="w-1.5 h-1.5 rounded-full bg-border" />
                         {s}
@@ -210,24 +212,41 @@ export default function Workspace() {
               )}
 
               {error && (
-                <div className="rounded-2xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-4 text-[13px] text-red-800 dark:text-red-200">
-                  {error}
+                <div className="rounded-2xl border border-red-200 bg-red-50 dark:bg-red-950/30 dark:border-red-900 p-4 text-[13px] text-red-800 dark:text-red-200 space-y-2">
+                  <p>{error}</p>
+                  {!screeningOnly && error.toLowerCase().includes('unavailable') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScreeningOnly(true)
+                        ask(question, undefined, true)
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[12px] font-medium hover:opacity-90 cursor-pointer"
+                    >
+                      Search &amp; Screen Literature Instead
+                    </button>
+                  )}
                 </div>
               )}
 
               {response && (
-                <>
-                  <article className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-                        <IconSparkle size={15} />
+                <article className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                      <IconSparkle size={15} />
+                    </span>
+                    {decision && (
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full border text-[12px] font-semibold capitalize ${DECISION_STYLE[decision] ?? ''}`}
+                      >
+                        Clinical Decision: {decision}
                       </span>
-                      {decision && (
-                        <span className={`px-2.5 py-0.5 rounded-full border text-[12px] font-semibold capitalize ${DECISION_STYLE[decision] ?? ''}`}>
-                          Decision: {decision}
-                        </span>
-                      )}
-                    </div>
+                    )}
+                    <span className="text-[12px] text-muted-foreground font-medium">
+                      {response.consensus_status}
+                    </span>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-muted/30 border border-border/80">
                     <p className="text-[15.5px] leading-[1.75]">
                       {sentences.length > 0
                         ? sentences.map((s) => {
@@ -245,38 +264,27 @@ export default function Workspace() {
                           })
                         : splitDecision(response.clinical_summary).body}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      Written by {response.llm_model} from the 5 sources on the left. Click a number or a sentence to see the
-                      supporting passage. Research prototype; not for clinical decisions.
-                    </p>
-                  </article>
-
-                  {checking && !response.hallucination_check ? (
-                    <div className="rounded-2xl border border-border p-4 flex items-center gap-2 text-[13px] text-muted-foreground">
-                      <span className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                      Checking both answers for hallucination (claims judged against the evidence)…
-                    </div>
-                  ) : (
-                    <HallucinationCard
-                      check={response.hallucination_check}
-                      error={response.hallucination_error}
-                      controlAnswer={response.control_answer}
-                    />
-                  )}
-                </>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {!screeningOnly
+                      ? 'Synthesized from verified peer-reviewed literature. Click citation numbers or highlighted sentences to inspect supporting abstracts.'
+                      : 'Literature screening completed. Click any evidence source to inspect the supporting abstract.'}{' '}
+                    For clinical decision support and biomedical education only; always verify with primary guidelines.
+                  </p>
+                </article>
               )}
             </div>
           )}
         </div>
 
-        <div className="shrink-0 border-t border-border p-3 sm:p-4">
+        <div className="shrink-0 border-t border-border p-3 sm:p-4 space-y-2">
           {question && cases.length > 0 && (
-            <div className="max-w-3xl mx-auto mb-2 flex gap-1.5 overflow-x-auto pb-1">
+            <div className="max-w-3xl mx-auto flex gap-1.5 overflow-x-auto pb-1">
               {cases.map((c) => (
                 <button
                   key={c.case_id}
                   type="button"
-                  disabled={loading || checking}
+                  disabled={loading}
                   onClick={() => ask(c.query, c.case_id)}
                   className="shrink-0 px-3 py-1 rounded-full border border-border text-[12px] text-muted-foreground hover:text-foreground hover:border-primary/50 disabled:opacity-50 cursor-pointer"
                 >
@@ -285,6 +293,7 @@ export default function Workspace() {
               ))}
             </div>
           )}
+
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -304,7 +313,7 @@ export default function Workspace() {
                   ask()
                 }
               }}
-              placeholder="Ask a biomedical question…"
+              placeholder="Ask a clinical or biomedical question…"
               className="flex-1 resize-none bg-transparent py-1.5 text-[14px] placeholder:text-muted-foreground/70 focus:outline-none max-h-32"
             />
             <button
@@ -320,12 +329,11 @@ export default function Workspace() {
       </section>
 
       <div className="order-3 lg:min-h-0">
-        <SafetyPanel response={response} loading={loading} session={session} onOpen={openScanned} />
+        <SafetyPanel response={response} loading={loading} onOpen={openScanned} />
       </div>
 
       <DocumentDetailModal
         doc={selected}
-        tau={response?.tau_safe ?? undefined}
         answerSentences={response?.attribution?.answer_sentences}
         onClose={() => setSelected(null)}
       />

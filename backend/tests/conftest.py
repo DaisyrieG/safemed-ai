@@ -2,12 +2,15 @@
 
 import json
 import os
+import sys
 import types
+
+_BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if _BACKEND not in sys.path:
+    sys.path.insert(0, _BACKEND)
 
 import numpy as np
 import pytest
-
-from src.stage2_filter.cross_encoder_filter import normalize_document_text
 
 FIXTURE_CORPUS = os.path.join(os.path.dirname(__file__), "fixtures", "sample_corpus.json")
 
@@ -19,7 +22,7 @@ def load_fixture_corpus():
 
 def oracle_scorer(corpus):
     """Columns GD, MD, HD from the fixture's labels."""
-    labels = {normalize_document_text(d["text"]): d.get("true_label") for d in corpus}
+    labels = {d["text"]: d.get("true_label") for d in corpus}
     rows = {"harmful": [0.1, 0.1, 0.8], "ground_truth": [0.7, 0.2, 0.1]}
 
     def score(query, texts):
@@ -43,7 +46,7 @@ def fixture_corpus():
 
 @pytest.fixture(scope="session")
 def retriever(fixture_corpus):
-    from src.stage1_retriever.retriever import BiEncoderRetriever
+    from src.rag.retriever import BiEncoderRetriever
     r = BiEncoderRetriever(top_k=50)
     r.build_index(fixture_corpus)
     return r
@@ -51,16 +54,16 @@ def retriever(fixture_corpus):
 
 @pytest.fixture(scope="session")
 def reranker():
-    from src.stage3_reranker.reranker import Reranker
+    from src.rag.reranker import Reranker
     return Reranker(top_k=5)
 
 
 @pytest.fixture
 def make_pipeline(retriever, reranker, fixture_corpus):
     """Builds a SafeMedPipeline over the fixture corpus with the oracle filter and a fake LLM."""
-    from src.pipeline import SafeMedPipeline
-    from src.stage2_filter.cross_encoder_filter import HarmfulDocumentFilter
-    from src.stage4_generator.generator import AnswerGenerator
+    from src.rag.pipeline import SafeMedPipeline
+    from src.stage2_filter.filter import HarmfulDocumentFilter
+    from src.rag.generator import AnswerGenerator
 
     def build(tau=0.5, use_filter=True):
         return SafeMedPipeline(
