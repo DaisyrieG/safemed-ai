@@ -89,21 +89,24 @@ def test_analysis_reports_the_prespecified_chapter3_tests(tmp_path):
 
     assert summary["multiplicity_correction"].startswith("none")
     assert set(summary["Hypotheses"]) == {"H1", "H2a", "H2b", "H3", "H4"}
-    assert "McNemar" in summary["statistical_test"] and "Wilcoxon" not in summary["statistical_test"]
+    assert "Wilcoxon" in summary["statistical_test"] and "McNemar" not in summary["statistical_test"]
 
     q = summary["per_query"][0]
     assert q["hd_density_control"] == 0.25 and q["hd_density_treatment"] == 0.0
     assert q["gtrl"] == 0.0
     assert q["hd_at5_control"] == 0.2 and q["hd_at5_treatment"] == 0.0
 
+    for name in ("H1", "H2a", "H2b", "H3", "H4"):
+        h = summary["Hypotheses"][name]
+        assert h["test"] == "Paired Wilcoxon signed-rank (Pratt)"
+        assert {"W", "w_plus", "w_minus", "Z", "p_value"} <= set(h)
+
     for name in ("H1", "H2a", "H2b", "H4"):
         h = summary["Hypotheses"][name]
-        assert h["test"] == "McNemar"
-        assert {"b", "c", "n_discordant", "p_value", "difference_in_proportions", "ci95_difference"} <= set(h)
+        assert {"b", "c", "n_discordant", "difference_in_proportions", "ci95_difference"} <= set(h)
 
     h1 = summary["Hypotheses"]["H1"]
     assert (h1["b"], h1["c"]) == (3, 0)
-    assert h1["method"].startswith("exact binomial")
     assert h1["p_value"] == 0.25
     assert h1["difference_in_proportions"] == 1.0
     assert h1["supported"] is False
@@ -115,9 +118,7 @@ def test_analysis_reports_the_prespecified_chapter3_tests(tmp_path):
     assert h4["n_discordant"] == 0 and h4["p_value"] == 1.0 and h4["direction"] == "two-sided"
 
     h3 = summary["Hypotheses"]["H3"]
-    assert h3["outcome_test"] in ("Paired t-test", "Paired sign-flip permutation")
     assert h3["mean_difference"] == 0.2 and "ci95_mean_difference" in h3
-    assert h3["normality_check"]["test"] == "Shapiro-Wilk"
     d = summary["Descriptive"]
     assert d["control"]["hallucination_rate"] == 1.0 and d["treatment"]["hallucination_rate"] == 0.0
     assert d["control"]["hd_induced_hallucination_rate"] == 1.0

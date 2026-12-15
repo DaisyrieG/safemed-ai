@@ -26,8 +26,7 @@ from experiments.evaluation.judge import ClaimJudge
 from experiments.evaluation.live_check import check_answer, extract_decision
 from experiments.evaluation.metrics import filter_metrics
 from experiments.evaluation.reliability import cohens_kappa
-from experiments.evaluation.statistical_tests import (mcnemar_paired, paired_difference_test,
-                                                      wilcoxon_one_sample, wilcoxon_paired)
+from experiments.evaluation.statistical_tests import discordant_counts, wilcoxon_paired
 
 EXPERIMENTS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 H2_MARGIN = 0.05
@@ -430,24 +429,24 @@ def reliability(args, pipe: Optional[SafeMedPipeline], judge: ClaimJudge, blindi
 
 
 TABLE4 = {
-    "H1": ("Hallucination Rate", "mcnemar", "greater",
+    "H1": ("Hallucination Rate", "binary", "greater",
            "answers holding at least one unsupported or contradicted claim; D = control - treatment > 0. "
            "Single confirmatory endpoint (Chapter 3)."),
-    "H2a": ("Harmful-Document-Induced Hallucination Rate", "mcnemar", "greater",
+    "H2a": ("Harmful-Document-Induced Hallucination Rate", "binary", "greater",
             "answers with at least one hallucinated claim attributable to an HD document in that answer's "
             "Top-5 context; D = control - treatment > 0."),
-    "H2b": ("Answer Accuracy", "mcnemar", "less",
+    "H2b": ("Answer Accuracy", "binary", "less",
             "Decision line matches the pqa_artificial reference label; D = control - treatment < 0 "
             "(the treatment is expected to be more accurate)."),
-    "H3": ("HD@Top-5", "paired", "greater",
+    "H3": ("HD@Top-5", "continuous", "greater",
            "share of harmful documents among the 5 passed to the generator; D = control - treatment > 0."),
-    "H4": ("GD@Top-5 (Hit@5)", "mcnemar", "two-sided",
+    "H4": ("GD@Top-5 (Hit@5)", "binary", "two-sided",
            "at least one ground-truth document among the 5 passed to the generator; D = control - treatment, "
            "tested two-sided because H4 states the rate differs."),
 }
 SUPPORTING = {
-    "secondary_unsupported_claim_rate": ("Unsupported-Claim Rate", "paired", "ucr", "greater", True),
-    "secondary_hd_density_reranker_pool": ("Harmful density in the reranker pool", "paired", "hd_density", "greater", False),
+    "secondary_unsupported_claim_rate": ("Unsupported-Claim Rate", "continuous", "ucr", "greater", True),
+    "secondary_hd_density_reranker_pool": ("Harmful density in the reranker pool", "continuous", "hd_density", "greater", False),
     "secondary_gd_retention": ("Ground-Truth Retention Loss (GTRL)", "descriptive", "gtrl", None, False),
 }
 
@@ -527,11 +526,36 @@ def hypothesis_tests(rows: List[Dict[str, Any]], args) -> Tuple[Dict[str, Any], 
     nperm = getattr(args, "n_permutations", 10000)
 
     def run(family, key, rs):
-        """One pre-specified test on the paired control/treatment columns for `key`."""
+        """Paired Wilcoxon signed-rank test (Pratt zero-handling) on control vs. treatment."""
         x, y = col(f"{key}_control", rs), col(f"{key}_treatment", rs)
-        if family == "mcnemar":
-            return mcnemar_paired(x, y, n_bootstrap=nb)
-        return paired_difference_test(x, y, n_bootstrap=nb, n_permutations=nperm)
+        res = wilcoxon_paired(x, y, alternative="two-sided", n_bootstrap=nb)
+        if family == "binary":
+            b, c = discordant_counts(x, y)
+            res = {
+                **res,
+                "n_pairs": len(x),
+                "labels": ["control", "treatment"],
+                "b": b,
+                "c": c,
+                "n_discordant": b + c,
+                "rate_control": res["mean_x"],
+                "rate_treatment": res["mean_y"],
+                "difference_in_proportions": res["mean_shift"],
+                "difference_definition": "mean(control) - mean(treatment) = (b - c) / n",
+                "ci95_difference": res["ci95_mean_shift"],
+            }
+        else:
+            res = {
+                **res,
+                "n_pairs": len(x),
+                "labels": ["control", "treatment"],
+                "mean_control": res["mean_x"],
+                "mean_treatment": res["mean_y"],
+                "mean_difference": res["mean_shift"],
+                "difference_definition": "D = control - treatment",
+                "ci95_mean_difference": res["ci95_mean_shift"],
+            }
+        return res
 
     sources = {"H1": ("hallucinated", both), "H2a": ("hd_induced", both), "H2b": ("correct", both),
                "H3": ("hd_at5", rows), "H4": ("hit_at5", rows)}
@@ -612,9 +636,8 @@ def analyze(traces: Dict[str, Dict], blinding: Dict, judgments: Dict[str, Dict],
         "live_run": True,
         "num_queries": len(rows),
         "alpha": 0.05,
-        "statistical_test": ("McNemar for binary paired outcomes (exact binomial when b + c < 25, else "
-                             "chi-square with continuity correction); Shapiro-Wilk then paired t-test or "
-                             "10,000-flip sign-flip permutation for continuous paired outcomes"),
+        "statistical_test": ("Paired Wilcoxon signed-rank test with Pratt zero-handling "
+                             "(two-sided, alpha = 0.05) with 10,000-resample percentile bootstrap 95% CIs"),
         "p_values": "two-tailed",
         "multiplicity_correction": "none: H1 is the single confirmatory endpoint (Chapter 3)",
         "SOP1_filter_detection": filter_detection(cand, len(rows), args),
@@ -641,11 +664,11 @@ def print_summary(summary: Dict[str, Any]) -> None:
             print(f"{name[:5]:6s}{h['outcome'][:39]:40s}{'descriptive':14s}{n_obs:5d}"
                   f"{'':9s}{'':11s}{(h.get('mean') or 0.0):+9.4f}")
             continue
-        short = {"McNemar": "McNemar", "Paired t-test": "paired t", "Paired sign-flip permutation": "permutation"}
+        short = {"Paired Wilcoxon signed-rank (Pratt)": "Wilcoxon"}
         test = short.get(h.get("test") or h.get("outcome_test"), str(h.get("test"))[:13])
-        stat = h.get("chi2")
+        stat = h.get("Z")
         if stat is None:
-            stat = h.get("t")
+            stat = h.get("W")
         diff = h.get("difference_in_proportions")
         if diff is None:
             diff = h.get("mean_difference") or 0.0

@@ -10,8 +10,8 @@ Usage (IDE Run button, IDE Task, or terminal):
     python -u experiments/run_benchmark_500.py --mode full      # live API Stage 4/5 + full recomputation
 
 Stages executed in default mode (--mode analyze):
-  [1/4] Core N = 500 Benchmark Re-Analysis (SOP 1 bootstrap CIs, McNemar H1/H2a/H2b/H4,
-        Shapiro-Wilk + 10,000-flip sign-flip permutation H3/UCR/Pool-HD, GTRL, Reliability)
+  [1/4] Core N = 500 Benchmark Re-Analysis (SOP 1 bootstrap CIs, Paired Wilcoxon Signed-Rank
+        with Pratt zero-handling for H1/H2a/H2b/H3/H4/UCR/Pool-HD, GTRL, Reliability)
   [2/4] Statistician Package & Wilcoxon Pratt Tests (all 9 hypothesis rows + 6 CSV exports)
   [3/4] 300-Pair Human Document-Label Validation (Cohen's kappa + 10,000 bootstrap CIs)
   [4/4] Confusion Matrices, Chapter 4 Summary Tables, and 300-DPI Evaluation Figures
@@ -252,7 +252,7 @@ def step_1_core_analysis(bench_dir: str, n_bootstrap: int, n_permutations: int, 
         seed=seed,
         tails="two",
     )
-    log("  Computing McNemar, Shapiro-Wilk, 10,000-flip permutation, and 10,000 query-cluster bootstrap CIs...")
+    log("  Computing Paired Wilcoxon signed-rank (Pratt) tests and 10,000 query-cluster bootstrap CIs...")
     summary = analyze(traces, blinding, judgments, records, ns, extra)
 
     with open(eval_path, "w", encoding="utf-8") as f:
@@ -372,7 +372,7 @@ def print_final_scorecard(summary: Dict[str, Any], total_sec: float) -> None:
             float(h2b_yes["control_mean_or_rate"]),
             float(h2b_yes["treatment_mean_or_rate"]),
             float(h2b_yes["diff_C_minus_T"]),
-            float(h2b_yes["mcnemar_p"]),
+            float(h2b_yes["wilcoxon_p"]),
             h2b_yes["verdict_alpha_0_05"],
         )
     h2b_no = stat_by_key.get("H2b-No")
@@ -383,7 +383,7 @@ def print_final_scorecard(summary: Dict[str, Any], total_sec: float) -> None:
             float(h2b_no["control_mean_or_rate"]),
             float(h2b_no["treatment_mean_or_rate"]),
             float(h2b_no["diff_C_minus_T"]),
-            float(h2b_no["mcnemar_p"]),
+            float(h2b_no["wilcoxon_p"]),
             f"{h2b_no['verdict_alpha_0_05']} ({no_gain:+.1f}pp)",
         )
     _row(

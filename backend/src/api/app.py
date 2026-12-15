@@ -664,7 +664,7 @@ def _load_csv_rows(path: str) -> List[Dict[str, str]]:
         return []
 
 
-def _format_mcnemar_from_eval(h: Dict[str, Any], stat_row: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+def _format_paired_from_eval(h: Dict[str, Any], stat_row: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     out = {
         "n": h.get("n"),
         "rate_control": h.get("rate_control"),
@@ -672,8 +672,8 @@ def _format_mcnemar_from_eval(h: Dict[str, Any], stat_row: Optional[Dict[str, st
         "b_control1_treatment0": h.get("b"),
         "c_control0_treatment1": h.get("c"),
         "discordant_pairs": h.get("n_discordant"),
-        "method": h.get("method"),
-        "chi2": h.get("chi2"),
+        "test": "Paired Wilcoxon signed-rank (Pratt)",
+        "method": "two-sided Wilcoxon signed-rank (Pratt)",
         "p_value": h.get("p_value"),
         "difference_b_minus_c_over_n": h.get("difference_in_proportions"),
         "ci_95": h.get("ci95_difference"),
@@ -684,11 +684,14 @@ def _format_mcnemar_from_eval(h: Dict[str, Any], stat_row: Optional[Dict[str, st
         try:
             out["a_both1"] = int(stat_row["mcnemar_a"]) if stat_row.get("mcnemar_a") else None
             out["d_both0"] = int(stat_row["mcnemar_d"]) if stat_row.get("mcnemar_d") else None
-            out["mcnemar_p_exact"] = stat_row.get("mcnemar_p")
+            out["wilcoxon_zeros"] = int(stat_row["wilcoxon_zeros"]) if stat_row.get("wilcoxon_zeros") else None
             out["wilcoxon_W_plus"] = float(stat_row["wilcoxon_W_plus"]) if stat_row.get("wilcoxon_W_plus") else None
             out["wilcoxon_W_minus"] = float(stat_row["wilcoxon_W_minus"]) if stat_row.get("wilcoxon_W_minus") else None
+            out["wilcoxon_W"] = float(stat_row["wilcoxon_W"]) if stat_row.get("wilcoxon_W") else None
             out["wilcoxon_Z"] = float(stat_row["wilcoxon_Z"]) if stat_row.get("wilcoxon_Z") else None
             out["wilcoxon_p"] = stat_row.get("wilcoxon_p")
+            if stat_row.get("wilcoxon_p"):
+                out["p_value"] = float(stat_row["wilcoxon_p"])
         except (ValueError, KeyError):
             pass
     return out
@@ -697,10 +700,10 @@ def _format_mcnemar_from_eval(h: Dict[str, Any], stat_row: Optional[Dict[str, st
 def _available_v3_figures() -> List[Dict[str, str]]:
     preferred = [
         ("rq1_confusion_v3.png", "SOP 1 · Stage 2 Filter Confusion Matrix (25,000 candidates)"),
-        ("mcnemar_h1_v3.png", "SOP 2 · H1 Overall Hallucination Rate (McNemar 2x2)"),
-        ("mcnemar_h2_hdihr_v3.png", "SOP 2 · H2a HD-Induced Hallucination Rate (McNemar 2x2)"),
-        ("mcnemar_h2_accuracy_v3.png", "SOP 2 · H2b Answer Accuracy (McNemar 2x2)"),
-        ("mcnemar_h4_v3.png", "SOP 3 · H4 GD@Top-5 / Hit@5 (McNemar 2x2)"),
+        ("mcnemar_h1_v3.png", "SOP 2 · H1 Overall Hallucination Rate (Paired 2x2)"),
+        ("mcnemar_h2_hdihr_v3.png", "SOP 2 · H2a HD-Induced Hallucination Rate (Paired 2x2)"),
+        ("mcnemar_h2_accuracy_v3.png", "SOP 2 · H2b Answer Accuracy (Paired 2x2)"),
+        ("mcnemar_h4_v3.png", "SOP 3 · H4 GD@Top-5 / Hit@5 (Paired 2x2)"),
     ]
     return [
         {"filename": fn, "label": lbl, "url": f"/api/experiment/figures/{fn}"}
@@ -752,6 +755,7 @@ def experiment_summary() -> Dict[str, Any]:
 
     def _cont(block: Dict[str, Any], stat_key: str) -> Dict[str, Any]:
         sr = stat_by_key.get(stat_key, {})
+        wp = sr.get("wilcoxon_p")
         return {
             "n": block.get("n"),
             "mean_control": block.get("mean_control"),
@@ -760,13 +764,14 @@ def experiment_summary() -> Dict[str, Any]:
             "sd_treatment": float(sr["treatment_sd"]) if sr.get("treatment_sd") else None,
             "mean_difference_control_minus_treatment": block.get("mean_difference"),
             "ci_95": block.get("ci95_mean_difference"),
-            "shapiro_wilk": block.get("normality_check"),
-            "test": block.get("outcome_test") or block.get("test"),
-            "p_value": block.get("p_value"),
+            "test": "Paired Wilcoxon signed-rank (Pratt)",
+            "p_value": float(wp) if wp else block.get("p_value"),
+            "wilcoxon_zeros": int(sr["wilcoxon_zeros"]) if sr.get("wilcoxon_zeros") else None,
             "wilcoxon_W_plus": float(sr["wilcoxon_W_plus"]) if sr.get("wilcoxon_W_plus") else None,
             "wilcoxon_W_minus": float(sr["wilcoxon_W_minus"]) if sr.get("wilcoxon_W_minus") else None,
+            "wilcoxon_W": float(sr["wilcoxon_W"]) if sr.get("wilcoxon_W") else None,
             "wilcoxon_Z": float(sr["wilcoxon_Z"]) if sr.get("wilcoxon_Z") else None,
-            "wilcoxon_p": sr.get("wilcoxon_p"),
+            "wilcoxon_p": wp,
             "significant": block.get("significant"),
             "supported": block.get("supported"),
         }
@@ -839,9 +844,9 @@ def experiment_summary() -> Dict[str, Any]:
             "p_hd_summary": ((rescore_v3 or {}).get("RQ1_filter_detection") or {}).get("p_hd_summary"),
         },
         "RQ2": {
-            "H1_hallucination_rate": _format_mcnemar_from_eval(hyps.get("H1") or {}, stat_by_key.get("H1")),
-            "H2_hd_induced_hallucination_rate": _format_mcnemar_from_eval(hyps.get("H2a") or {}, stat_by_key.get("H2a")),
-            "H2_answer_accuracy": _format_mcnemar_from_eval(hyps.get("H2b") or {}, stat_by_key.get("H2b")),
+            "H1_hallucination_rate": _format_paired_from_eval(hyps.get("H1") or {}, stat_by_key.get("H1")),
+            "H2_hd_induced_hallucination_rate": _format_paired_from_eval(hyps.get("H2a") or {}, stat_by_key.get("H2a")),
+            "H2_answer_accuracy": _format_paired_from_eval(hyps.get("H2b") or {}, stat_by_key.get("H2b")),
         },
         "stratified_accuracy": {
             "majority_class_rate_yes": desc.get("majority_class_rate_yes", 0.95),
@@ -853,7 +858,7 @@ def experiment_summary() -> Dict[str, Any]:
         },
         "RQ3": {
             "H3_hd_at_top5": _cont(h3, "H3"),
-            "H4_hit_at_5": _format_mcnemar_from_eval(h4, stat_by_key.get("H4")),
+            "H4_hit_at_5": _format_paired_from_eval(h4, stat_by_key.get("H4")),
             "secondary_hd_density_reranker_pool": _cont(phd, "Sec-PoolHD"),
             "secondary_gd_retention": gtrl,
         },

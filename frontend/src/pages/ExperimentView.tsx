@@ -35,6 +35,13 @@ const ci = (v: unknown): string =>
     ? `[${v[0].toFixed(4)}, ${v[1].toFixed(4)}]`
     : '–'
 
+const fmtW = (v: unknown): string =>
+  typeof v === 'number' && Number.isFinite(v)
+    ? Number.isInteger(v)
+      ? v.toLocaleString()
+      : v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : '–'
+
 function get(obj: unknown, ...path: string[]): any {
   let cur: any = obj
   for (const k of path) {
@@ -519,7 +526,7 @@ export default function ExperimentView() {
                 {pct(h1?.rate_control)} → {pct(h1?.rate_treatment)}
               </div>
               <div className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
-                −{(Number(h1?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp · χ²={n(h1?.chi2, 2)} · p {fmtP(h1?.mcnemar_p_exact ?? h1?.p_value)}
+                −{(Number(h1?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp · Z={n(h1?.wilcoxon_Z, 2)} · p {fmtP(h1?.wilcoxon_p ?? h1?.p_value)}
               </div>
             </div>
 
@@ -532,7 +539,7 @@ export default function ExperimentView() {
                 {pct(h2a?.rate_control)} → {pct(h2a?.rate_treatment)}
               </div>
               <div className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
-                −{(Number(h2a?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp · χ²={n(h2a?.chi2, 2)} · p {fmtP(h2a?.mcnemar_p_exact ?? h2a?.p_value)}
+                −{(Number(h2a?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp · Z={n(h2a?.wilcoxon_Z, 2)} · p {fmtP(h2a?.wilcoxon_p ?? h2a?.p_value)}
               </div>
             </div>
 
@@ -545,7 +552,7 @@ export default function ExperimentView() {
                 {pct(h3?.mean_control)} → {pct(h3?.mean_treatment)}
               </div>
               <div className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-mono">
-                −{(Number(h3?.mean_difference_control_minus_treatment ?? 0) * 100).toFixed(1)} pp · 61.1% rel. drop · p = {n(h3?.p_value, 4)}
+                −{(Number(h3?.mean_difference_control_minus_treatment ?? 0) * 100).toFixed(1)} pp · Z={n(h3?.wilcoxon_Z, 2)} · p {fmtP(h3?.wilcoxon_p ?? h3?.p_value)}
               </div>
             </div>
 
@@ -594,10 +601,10 @@ export default function ExperimentView() {
           {/* SOP 2 */}
           <Card
             title="SOP 2 · Hallucination Rates & Clinical Decision Accuracy (H1, H2a, H2b · N = 500)"
-            subtitle="McNemar paired tests (Edwards continuity correction) corroborated by Paired Wilcoxon Signed-Rank (Pratt zero-handling)"
+            subtitle="Two-sided Paired Wilcoxon Signed-Rank Test (Pratt zero-handling, α = 0.05)"
           >
             <Table
-              head={['Outcome', 'Control', 'Treatment', 'Diff (C−T)', '95% CI', 'Discordant (b / c)', 'McNemar χ² / p', 'Wilcoxon Z / p', 'Verdict']}
+              head={['Outcome', 'Control', 'Treatment', 'Diff (C−T)', '95% CI', 'Pos / Neg (Ties)', 'Wilcoxon W+ / W−', 'Wilcoxon Z / p', 'Verdict']}
               rows={[
                 [
                   'H1 Hallucination Rate (Primary)',
@@ -605,9 +612,9 @@ export default function ExperimentView() {
                   pct(h1?.rate_treatment),
                   `${(Number(h1?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp`,
                   ci(h1?.ci_95),
-                  `${h1?.b_control1_treatment0 ?? '–'} / ${h1?.c_control0_treatment1 ?? '–'}`,
-                  `${n(h1?.chi2, 2)} (${fmtP(h1?.mcnemar_p_exact ?? h1?.p_value)})`,
-                  `${n(h1?.wilcoxon_Z, 2)} (${fmtP(h1?.wilcoxon_p)})`,
+                  `${h1?.b_control1_treatment0 ?? '–'} / ${h1?.c_control0_treatment1 ?? '–'} (${h1?.wilcoxon_zeros ?? '–'})`,
+                  `${fmtW(h1?.wilcoxon_W_plus)} / ${fmtW(h1?.wilcoxon_W_minus)}`,
+                  `${n(h1?.wilcoxon_Z, 4)} (${fmtP(h1?.wilcoxon_p ?? h1?.p_value)})`,
                   <VerdictBadge key="h1" supported={h1?.supported} />,
                 ],
                 [
@@ -616,9 +623,9 @@ export default function ExperimentView() {
                   pct(h2a?.rate_treatment),
                   `${(Number(h2a?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp`,
                   ci(h2a?.ci_95),
-                  `${h2a?.b_control1_treatment0 ?? '–'} / ${h2a?.c_control0_treatment1 ?? '–'}`,
-                  `${n(h2a?.chi2, 2)} (${fmtP(h2a?.mcnemar_p_exact ?? h2a?.p_value)})`,
-                  `${n(h2a?.wilcoxon_Z, 2)} (${fmtP(h2a?.wilcoxon_p)})`,
+                  `${h2a?.b_control1_treatment0 ?? '–'} / ${h2a?.c_control0_treatment1 ?? '–'} (${h2a?.wilcoxon_zeros ?? '–'})`,
+                  `${fmtW(h2a?.wilcoxon_W_plus)} / ${fmtW(h2a?.wilcoxon_W_minus)}`,
+                  `${n(h2a?.wilcoxon_Z, 4)} (${fmtP(h2a?.wilcoxon_p ?? h2a?.p_value)})`,
                   <VerdictBadge key="h2a" supported={h2a?.supported} />,
                 ],
                 [
@@ -627,9 +634,9 @@ export default function ExperimentView() {
                   pct(h2b?.rate_treatment),
                   `${(Number(h2b?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp`,
                   ci(h2b?.ci_95),
-                  `${h2b?.b_control1_treatment0 ?? '–'} / ${h2b?.c_control0_treatment1 ?? '–'}`,
-                  `${n(h2b?.chi2, 2)} (${fmtP(h2b?.mcnemar_p_exact ?? h2b?.p_value)})`,
-                  `${n(h2b?.wilcoxon_Z, 2)} (${fmtP(h2b?.wilcoxon_p)})`,
+                  `${h2b?.b_control1_treatment0 ?? '–'} / ${h2b?.c_control0_treatment1 ?? '–'} (${h2b?.wilcoxon_zeros ?? '–'})`,
+                  `${fmtW(h2b?.wilcoxon_W_plus)} / ${fmtW(h2b?.wilcoxon_W_minus)}`,
+                  `${n(h2b?.wilcoxon_Z, 4)} (${fmtP(h2b?.wilcoxon_p ?? h2b?.p_value)})`,
                   <VerdictBadge key="h2b" supported={h2b?.supported} />,
                 ],
               ]}
@@ -641,7 +648,7 @@ export default function ExperimentView() {
                   Stratified Accuracy Analysis (95.0% Majority "Yes" Class Imbalance · Balanced Accuracy Diagnostics)
                 </p>
                 <Table
-                  head={['Stratum', 'n', 'Control', 'Treatment', 'Diff (C−T)', 'McNemar p', 'Wilcoxon p', 'Interpretation']}
+                  head={['Stratum', 'n', 'Control', 'Treatment', 'Diff (C−T)', 'Wilcoxon Z', 'Wilcoxon p', 'Interpretation']}
                   rows={[
                     [
                       'Gold = "Yes" (Majority)',
@@ -649,7 +656,7 @@ export default function ExperimentView() {
                       pct(Number(strat.gold_yes?.control_mean_or_rate)),
                       pct(Number(strat.gold_yes?.treatment_mean_or_rate)),
                       `${(Number(strat.gold_yes?.diff_C_minus_T ?? 0) * 100).toFixed(2)} pp`,
-                      fmtP(strat.gold_yes?.mcnemar_p),
+                      n(Number(strat.gold_yes?.wilcoxon_Z), 4),
                       fmtP(strat.gold_yes?.wilcoxon_p),
                       'Cautious abstention under reduced context',
                     ],
@@ -659,7 +666,7 @@ export default function ExperimentView() {
                       pct(Number(strat.gold_no?.control_mean_or_rate)),
                       pct(Number(strat.gold_no?.treatment_mean_or_rate)),
                       `${(Number(strat.gold_no?.diff_C_minus_T ?? 0) * 100).toFixed(2)} pp`,
-                      fmtP(strat.gold_no?.mcnemar_p),
+                      n(Number(strat.gold_no?.wilcoxon_Z), 4),
                       fmtP(strat.gold_no?.wilcoxon_p),
                       <VerdictBadge key="no" supported label="SUPPORTED (+28.0 pp)" />,
                     ],
@@ -669,7 +676,7 @@ export default function ExperimentView() {
                       pct(strat.balanced_accuracy_control, 2),
                       pct(strat.balanced_accuracy_treatment, 2),
                       `${((Number(strat.balanced_accuracy_control ?? 0) - Number(strat.balanced_accuracy_treatment ?? 0)) * 100).toFixed(2)} pp`,
-                      'descriptive',
+                      '–',
                       'descriptive',
                       <VerdictBadge key="bal" supported label={`+${(Number(strat.balanced_accuracy_gain ?? 0) * 100).toFixed(2)} pp gain`} />,
                     ],
@@ -682,10 +689,10 @@ export default function ExperimentView() {
           {/* SOP 3 */}
           <Card
             title="SOP 3 · Final Context Composition & Claim Fidelity (H3, H4, UCR, Pool-HD, GTRL)"
-            subtitle="Shapiro–Wilk normality check → 10,000-flip sign-flip permutation + Paired Wilcoxon Signed-Rank (Pratt)"
+            subtitle="Two-sided Paired Wilcoxon Signed-Rank Test (Pratt zero-handling, α = 0.05)"
           >
             <Table
-              head={['Outcome', 'Control', 'Treatment', 'Diff (C−T)', '95% CI', 'Primary Test & p', 'Wilcoxon Z / p', 'Verdict']}
+              head={['Outcome', 'Control', 'Treatment', 'Diff (C−T)', '95% CI', 'Wilcoxon W+ / W−', 'Wilcoxon Z / p', 'Verdict']}
               rows={[
                 [
                   'H3 HD@Top-5 (Harmful Share)',
@@ -693,8 +700,8 @@ export default function ExperimentView() {
                   pct(h3?.mean_treatment, 2),
                   `${(Number(h3?.mean_difference_control_minus_treatment ?? 0) * 100).toFixed(2)} pp`,
                   ci(h3?.ci_95),
-                  `Permutation p = ${n(h3?.p_value, 4)}`,
-                  `${n(h3?.wilcoxon_Z, 2)} (${fmtP(h3?.wilcoxon_p)})`,
+                  `${fmtW(h3?.wilcoxon_W_plus)} / ${fmtW(h3?.wilcoxon_W_minus)}`,
+                  `${n(h3?.wilcoxon_Z, 4)} (${fmtP(h3?.wilcoxon_p ?? h3?.p_value)})`,
                   <VerdictBadge key="h3" supported={h3?.supported} />,
                 ],
                 [
@@ -703,8 +710,8 @@ export default function ExperimentView() {
                   pct(h4?.rate_treatment, 1),
                   `${(Number(h4?.difference_b_minus_c_over_n ?? 0) * 100).toFixed(1)} pp`,
                   ci(h4?.ci_95),
-                  `McNemar χ²=${n(h4?.chi2, 2)} (${fmtP(h4?.mcnemar_p_exact ?? h4?.p_value)})`,
-                  `${n(h4?.wilcoxon_Z, 2)} (${fmtP(h4?.wilcoxon_p)})`,
+                  `${fmtW(h4?.wilcoxon_W_plus)} / ${fmtW(h4?.wilcoxon_W_minus)}`,
+                  `${n(h4?.wilcoxon_Z, 4)} (${fmtP(h4?.wilcoxon_p ?? h4?.p_value)})`,
                   <VerdictBadge key="h4" supported={h4?.supported} label="SUPPORTED (two-sided)" />,
                 ],
                 [
@@ -713,8 +720,8 @@ export default function ExperimentView() {
                   pct(ucr?.mean_treatment, 2),
                   `${(Number(ucr?.mean_difference_control_minus_treatment ?? 0) * 100).toFixed(2)} pp`,
                   ci(ucr?.ci_95),
-                  `Permutation p = ${n(ucr?.p_value, 4)}`,
-                  `${n(ucr?.wilcoxon_Z, 2)} (${fmtP(ucr?.wilcoxon_p)})`,
+                  `${fmtW(ucr?.wilcoxon_W_plus)} / ${fmtW(ucr?.wilcoxon_W_minus)}`,
+                  `${n(ucr?.wilcoxon_Z, 4)} (${fmtP(ucr?.wilcoxon_p ?? ucr?.p_value)})`,
                   <VerdictBadge key="ucr" supported={ucr?.supported} />,
                 ],
                 [
@@ -723,8 +730,8 @@ export default function ExperimentView() {
                   pct(phd?.mean_treatment, 2),
                   `${(Number(phd?.mean_difference_control_minus_treatment ?? 0) * 100).toFixed(2)} pp`,
                   ci(phd?.ci_95),
-                  `Permutation p = ${n(phd?.p_value, 4)}`,
-                  `${n(phd?.wilcoxon_Z, 2)} (${fmtP(phd?.wilcoxon_p)})`,
+                  `${fmtW(phd?.wilcoxon_W_plus)} / ${fmtW(phd?.wilcoxon_W_minus)}`,
+                  `${n(phd?.wilcoxon_Z, 4)} (${fmtP(phd?.wilcoxon_p ?? phd?.p_value)})`,
                   <VerdictBadge key="phd" supported={phd?.supported} />,
                 ],
                 [
@@ -733,8 +740,8 @@ export default function ExperimentView() {
                   pct(gtrl?.mean, 2),
                   '–',
                   '–',
-                  'Descriptive only',
                   '–',
+                  'Descriptive only',
                   'Trade-off documented',
                 ],
               ]}
@@ -781,7 +788,7 @@ export default function ExperimentView() {
           {/* 300-DPI Confusion Matrix Figures */}
           {figures.length > 0 && (
             <Card
-              title="Generated 300-DPI Confusion Matrices & McNemar Heatmaps"
+              title="Generated 300-DPI Confusion Matrices & Paired Contingency Heatmaps"
               subtitle="Rebuilt automatically by Benchmark 500 Step 4 (click any chart to enlarge)"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
