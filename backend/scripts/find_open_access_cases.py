@@ -47,7 +47,6 @@ def main() -> None:
         oa = open_access_pmids(test_ids, client)
     print(f"{len(oa)} of {len(test_ids)} PubMedQA test articles are open access in PMC")
 
-    # Download PDFs until we have enough cases, taking yes / no / maybe in turn
     by_decision = {d: [p for p in test_ids if p in oa and pqal[p]["final_decision"] == d] for d in ("yes", "no", "maybe")}
     cases, order = [], ["yes", "no", "maybe"]
     while len(cases) < args.cases and any(by_decision.values()):

@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 if not os.path.isdir(os.path.join(ROOT, "backend")):
     ROOT = os.path.dirname(ROOT)
 sys.path.insert(0, os.path.join(ROOT, "backend"))
-sys.path.insert(0, ROOT)          # for experiments.rag.build_corpus
+sys.path.insert(0, ROOT)
 
 from dotenv import load_dotenv  # noqa: E402
 
@@ -35,7 +35,6 @@ from experiments.rag.build_corpus import load_pqaa  # noqa: E402
 
 TRAIN = os.path.join(ROOT, "backend", "data", "filter_training", "train.jsonl")
 
-# The decision rule of documents/Annotation_Codebook_v3.md, stated as the reviewers receive it.
 PROMPT = """You are labelling a (question, document) pair for a biomedical retrieval study.
 The document is a real PubMed abstract that a retriever returned for this question.
 
@@ -92,7 +91,7 @@ def main():
         for line in f:
             r = json.loads(line)
             if r.get("label_source") == "own_context":
-                continue                      # gold contexts are GD by construction, not labelled
+                continue
             rows.append(r)
     random.Random(args.seed).shuffle(rows)
     sample = rows[:args.n]
@@ -103,8 +102,6 @@ def main():
     log(f"  current HD rate: {current['harmful'] / len(sample):.4f}")
     log("")
 
-    # Step 1 of the codebook asks whether the document states the REFERENCE ANSWER, so the
-    # reference must be supplied or every document falls through to Step 2 and is called HD.
     log("loading reference answers ...")
     pqaa, _ = load_pqaa()
     refs = {}

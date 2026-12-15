@@ -17,10 +17,9 @@ from scipy import stats
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-if not os.path.isdir(os.path.join(ROOT, "backend")):      # script lives in experiments/
+if not os.path.isdir(os.path.join(ROOT, "backend")):
     ROOT = os.path.dirname(ROOT)
 
-# --in / --out so a second filter can be analysed without overwriting the first result.
 _ap = argparse.ArgumentParser(add_help=False)
 _ap.add_argument("--in", dest="in_path", default=os.path.join(ROOT, "results", "rescore_current_filter.json"))
 _ap.add_argument("--out", dest="out_path", default=os.path.join(ROOT, "results", "rescore_statistics.json"))
@@ -57,7 +56,6 @@ def main():
            "comparison": "same 500 test queries and same 50 candidates as the frozen run; "
                          "Stage 2 and Stage 3 re-run with the filter in backend/models/stage2_filter"}
 
-    # ---- RQ1 detection
     y = np.array([1 if c["gold"] == "harmful" else 0 for c in cand])
     p = np.array([c["p_hd"] for c in cand])
     pred = np.array([1 if c["removed"] else 0 for c in cand])
@@ -108,7 +106,6 @@ def main():
         },
     }
 
-    # ---- H3 HD@Top-5 (paired proportion)
     ctl = np.array([r["control_hd_at5"] for r in per_q])
     trt = np.array([r["treat_hd_at5"] for r in per_q])
     diff = ctl - trt
@@ -139,7 +136,6 @@ def main():
     h3["significant"] = bool(h3["p_value"] < ALPHA and diff.mean() > 0)
     out["H3_hd_at_top5"] = h3
 
-    # ---- H4 Hit@5 (paired binary, two-sided)
     c5 = np.array([r["control_hit5"] for r in per_q])
     t5 = np.array([r["treat_hit5"] for r in per_q])
     b = int(((c5 == 1) & (t5 == 0)).sum()); c = int(((c5 == 0) & (t5 == 1)).sum())

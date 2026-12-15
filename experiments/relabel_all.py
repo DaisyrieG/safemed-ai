@@ -174,8 +174,6 @@ def load_split(split: str, corpus_path: Optional[str] = None,
             })
         return rows
 
-    # split == "test": prefer tracked pqaa_test_labels_gpt4omini.jsonl (has query, text, reference_answer);
-    # fall back to rescore_current_filter.json + pqaa_corpus.json if explicitly requested or v1 file absent.
     tpath = test_labels_path or TEST_LABELS_V1_PATH
     if tpath and os.path.isfile(tpath) and not corpus_path and not rescore_path:
         rows = []
@@ -366,7 +364,6 @@ def main() -> None:
             export_split(args.split, rows, out_path, args.export_out or None, model_name=args.model)
         return
 
-    # Only load PubMedQA references if any pair is missing an inline reference_answer
     refs: Dict[str, str] = {}
     if any(not r.get("reference") for r in todo):
         pqaa, _ = load_pqaa()

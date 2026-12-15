@@ -38,7 +38,6 @@ CELL_PAD_DXA = 260
 EXPECTED_TABLES = list(range(15, 30))
 EXPECTED_FIGURES = list(range(12, 16))
 
-# First authors in the Chapters 1-3 reference list, plus eponymous test names; none may appear in Chapter 5.
 REFERENCE_AUTHORS = [
     "Campbell", "Stanley", "Chen", "Cohen", "Cuconasu", "Efron", "Tibshirani", "Es", "Fang", "Gao", "Gilardi", "Glass",
     "He", "Huang", "Jia", "Jin", "Karpukhin", "Landis", "Koch", "Lewis", "Liu", "McNemar", "Min", "Nguyen", "Niu",

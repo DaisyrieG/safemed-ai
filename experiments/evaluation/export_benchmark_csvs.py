@@ -279,7 +279,6 @@ def summarize_v3(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 def main() -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
-    # Remove any old v1/renumbered CSVs so only the 6 clean v3 CSVs remain
     for fn in list(os.listdir(OUT_DIR)):
         if fn.endswith(".csv"):
             os.remove(os.path.join(OUT_DIR, fn))

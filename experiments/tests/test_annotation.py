@@ -22,7 +22,6 @@ def test_cohens_kappa_perfect_agreement():
 
 
 def test_cohens_kappa_matches_hand_computation():
-    # p_o = 3/4; p_e = (2/4)(1/4) + (1/4)(2/4) + (1/4)(1/4) = 5/16; kappa = (12/16 - 5/16) / (11/16) = 7/11
     human = ["ground_truth", "harmful", "mediocre", "harmful"]
     llm = ["ground_truth", "harmful", "mediocre", "mediocre"]
     assert cohens_kappa(human, llm, DOC_LABELS) == pytest.approx(7 / 11)

@@ -18,7 +18,7 @@ import os
 import sys
 
 import matplotlib
-matplotlib.use("Agg")                      # no display on this machine
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt            # noqa: E402
 import numpy as np                         # noqa: E402
 
@@ -57,8 +57,6 @@ def fmt(v, nd=4):
         return "{:.{n}f}".format(v, n=nd)
     return "n/a" if v is None else str(v)
 
-
-# ---------------------------------------------------------------- figures
 
 def heatmap(matrix, row_labels, col_labels, title, subtitle, out_name, cmap="Blues"):
     """A labelled confusion matrix.
@@ -121,8 +119,6 @@ def mcnemar_figure(block, name, out_name):
             ["control 1", "control 0"], ["treatment 1", "treatment 0"],
             name + " paired contingency", sub, out_name, cmap="Purples")
 
-
-# ---------------------------------------------------------------- tables
 
 def _exact_p(h):
     p = h.get("p_value", h.get("p"))

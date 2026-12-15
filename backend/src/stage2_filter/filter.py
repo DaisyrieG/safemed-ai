@@ -23,12 +23,8 @@ logger = logging.getLogger(__name__)
 
 LABELS = ["ground_truth", "mediocre", "harmful"]
 HARMFUL = LABELS.index("harmful")
-# Stage 2 base encoder. Requirements (Chapter 3; Tool Revision Matrix item 4 and General Observation 3):
-#   1. a general pretrained checkpoint, never trained on PubMedQA, so the 3-class head below is ours;
-#   2. distinct from the off-the-shelf Stage 3 reranker, which is cross-encoder/ms-marco-MiniLM-L-6-v2.
-# Only the encoder body is loaded (AutoModel), so any ranking head the checkpoint shipped with is discarded.
 BASE = os.getenv("SAFEMED_FILTER_BASE", "").strip() or "microsoft/MiniLM-L12-H384-uncased"
-STAGE3_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"      # for the guard in train.py
+STAGE3_RERANKER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 MAX_LENGTH = 512
 WEIGHTS_FILE = "filter.pt"
 CONFIG_FILE = "filter_config.json"
@@ -37,23 +33,21 @@ MIN_CONTEXT_DOCS = 5
 Scorer = Callable[[str, Sequence[str]], np.ndarray]
 
 
-# ---------------------------------------------------------------- the model
-
 class SafeMedFilter(nn.Module):
     """Cross-encoder classifier: [CLS] query [SEP] document [SEP] -> scores for GD, MD, HD."""
 
     def __init__(self, base: str = BASE):
         super().__init__()
         self.base = base
-        self.encoder = AutoModel.from_pretrained(base)          # encoder body only; any shipped head is dropped
-        hidden = self.encoder.config.hidden_size                # 384 for MiniLM
+        self.encoder = AutoModel.from_pretrained(base)
+        hidden = self.encoder.config.hidden_size
         self.dropout = nn.Dropout(0.1)
-        self.head = nn.Linear(hidden, len(LABELS))              # our classifier: 384 -> 3
+        self.head = nn.Linear(hidden, len(LABELS))
 
     def forward(self, input_ids, attention_mask, token_type_ids=None):
         out = self.encoder(input_ids=input_ids, attention_mask=attention_mask, token_type_ids=token_type_ids)
-        cls = out.last_hidden_state[:, 0]                       # [CLS] vector summarises the (query, document) pair
-        return self.head(self.dropout(cls))                     # logits, shape (batch, 3)
+        cls = out.last_hidden_state[:, 0]
+        return self.head(self.dropout(cls))
 
 
 def load_tokenizer(base: str = BASE):
@@ -80,16 +74,12 @@ def load_filter(model_dir: str, device="cpu"):
     """Rebuilds the model from filter.pt and returns (model, tokenizer, config)."""
     with open(os.path.join(model_dir, CONFIG_FILE), "r", encoding="utf-8") as f:
         config = json.load(f)
-    # base_encoder records the checkpoint actually trained with; base is kept for older models
-    # saved before save_filter recorded the real one.
     base = config.get("base_encoder") or config.get("base", BASE)
     model = SafeMedFilter(base).to(device)
     model.load_state_dict(torch.load(os.path.join(model_dir, WEIGHTS_FILE), map_location=device))
     model.eval()
     return model, load_tokenizer(base), config
 
-
-# ---------------------------------------------------------------- the filter
 
 class FilterUnavailableError(RuntimeError):
     """Raised when the trained filter weights cannot be loaded."""
@@ -134,7 +124,7 @@ class HarmfulDocumentFilter:
         self,
         model_path: Optional[str] = None,
         harmful_threshold: Optional[float] = None,
-        cutoff_k: int = 30,                                 # Chapter 3: top-30 by retriever similarity, both conditions
+        cutoff_k: int = 30,
         scorer: Optional[Scorer] = None,
         batch_size: int = 16,
         device: Optional[str] = None,

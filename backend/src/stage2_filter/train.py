@@ -58,9 +58,9 @@ def class_weights(labels, mode: str = "inverse"):
 
 
 def weighted_ce(logits, y, w):
-    log_p = torch.log_softmax(logits, dim=-1)                   # log P(class)
-    picked = log_p[torch.arange(len(y), device=y.device), y]    # log P(true class)
-    return -(w[y] * picked).sum() / w[y].sum()                  # mistakes on harmful cost more
+    log_p = torch.log_softmax(logits, dim=-1)
+    picked = log_p[torch.arange(len(y), device=y.device), y]
+    return -(w[y] * picked).sum() / w[y].sum()
 
 
 def _amp_config():
@@ -144,7 +144,7 @@ def choose_tau(p_hd, labels, beta=1.0):
     for tau in [t / 100 for t in range(1, 100)]:
         sc = scores(p_hd, labels, tau)
         best = max(best, (f_beta(sc["precision"], sc["tpr"], beta), tau))
-    return best                                                 # (F-beta, tau)
+    return best
 
 
 def _make_length_bucketed_batches(rows, bs, rng):
@@ -181,7 +181,7 @@ def train(train_rows, val_rows, epochs=3, bs=16, lr=2e-5, seed=42, base=BASE, be
     use_amp, amp_dtype, use_scaler = _amp_config()
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
 
-    best = (-1.0, None, 0)                                      # (val F-beta, CPU state_dict, epoch)
+    best = (-1.0, None, 0)
     t_start = time.time()
     for epoch in range(1, epochs + 1):
         model.train()

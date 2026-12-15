@@ -344,7 +344,6 @@ def _load_records_cache() -> Dict[str, Any]:
         "hit_at5": {"control": round(c_h4, 4), "treatment": round(t_h4, 4), "rel_change_pct": _rel_pct(c_h4, t_h4)},
     }
 
-    # Pick 4 high-signal benchmark examples for the Welcome screen (clean wins + 1 fallback if present)
     featured_candidates: List[Dict[str, Any]] = []
     wins = [
         r for r in records
@@ -415,11 +414,9 @@ def _build_condition_payload(
     clean_answer = _strip_decision_prefix(answer_raw)
     raw_sents = split_sentences(clean_answer) or ([clean_answer] if clean_answer else [])
 
-    # Build abstract sentence arrays for top-5 docs
     doc_sents: List[List[str]] = [split_sentences(d.get("text") or "") for d in top5_docs]
     doc_sent_words: List[List[set]] = [[_words(st) for st in sents] for sents in doc_sents]
 
-    # Map existing attribution if supplied
     attr_by_idx: Dict[int, List[Tuple[int, int, float]]] = {}
     if attribution and isinstance(attribution.get("sentences"), list):
         for si, item in enumerate(attribution["sentences"]):
@@ -443,7 +440,6 @@ def _build_condition_payload(
         if si in attr_by_idx and attr_by_idx[si]:
             supported_by = [[r, idx, sc] for (r, idx, sc) in attr_by_idx[si]]
         else:
-            # Fast lexical alignment to cited sources (or top-5 if uncited)
             target_ranks = cited if cited else list(range(1, len(top5_docs) + 1))
             scored: List[Tuple[float, int, int]] = []
             for rank in target_ranks:
@@ -468,7 +464,6 @@ def _build_condition_payload(
             "supported_by": supported_by,
         })
 
-    # Normalize claims and link each claim to the closest answer sentence + best abstract passage
     claims_out: List[Dict[str, Any]] = []
     for ci, cl in enumerate(raw_claims or []):
         c_text = str(cl.get("claim") or cl.get("text") or "").strip()
@@ -479,7 +474,6 @@ def _build_condition_payload(
             status_raw = "SUPPORTED" if "SUPPORT" in status_raw else ("CONTRADICTED" if "CONTRA" in status_raw else "UNSUPPORTED")
 
         cw = _words(c_text)
-        # Pick best matching answer sentence
         best_si = 0
         best_sc = -1.0
         for si, sw in enumerate(sent_word_sets):
@@ -491,7 +485,6 @@ def _build_condition_payload(
             best_si = 0
         sent_cited = sentences_out[best_si]["cited"] if sentences_out else []
 
-        # Find best evidence passage in top-5 abstracts for Supported/Contradicted claims
         evidence = None
         if status_raw in ("SUPPORTED", "CONTRADICTED") and top5_docs:
             best_ev: Tuple[float, int, int] = (0.0, 0, 0)
@@ -510,7 +503,6 @@ def _build_condition_payload(
             if best_ev[1] >= 1:
                 evidence = [best_ev[1], best_ev[2]]
 
-        # Map induced_by (could be rank, doc_id, or None)
         induced_by_pos = None
         ind = cl.get("induced_by")
         if ind is not None:
@@ -779,7 +771,6 @@ def create_ui_router(
                 "label": _gold_code(d.get("gold_label")),
             })
 
-        # Enrich top5 docs with corpus text/title
         def _enrich_top5(raw_list: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             out = []
             for d in raw_list:
@@ -875,7 +866,6 @@ def create_ui_router(
             if d.get("relevance_score") is not None:
                 rerank_by_id[did] = round(float(d["relevance_score"]), 3)
 
-        # Build the 50 candidates list in retrieval order
         candidates: List[Dict[str, Any]] = []
         pos_by_id: Dict[str, int] = {}
         surviving_seen = 0
@@ -922,7 +912,6 @@ def create_ui_router(
                 "label": None,
             })
 
-        # Ensure full text on control_top5_docs for on-demand comparison
         log_by_id = {str(d.get("id")): d for d in eval_log}
         ctrl_top5_full: List[Dict[str, Any]] = []
         for d in ctrl_top5_raw:

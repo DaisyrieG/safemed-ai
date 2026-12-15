@@ -19,7 +19,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-# Guard against Windows registry mapping .js to text/plain, which blocks ES module scripts.
 mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("application/javascript", ".mjs")
 mimetypes.add_type("text/css", ".css")
@@ -154,8 +153,6 @@ def current_sample_cases() -> List[Dict[str, str]]:
             print(f"[API] Ignoring {_OPEN_ACCESS_CASES_PATH}: {exc}")
     return PUBMEDQA_SAMPLE_CASES
 
-
-# ---------------------------------------------------------------- Isolated Benchmark 500 Runner
 
 class _BenchmarkProcessManager:
     """Runs experiments/run_benchmark_500.py in its own OS process group without touching the web app."""
@@ -309,8 +306,6 @@ class _BenchmarkProcessManager:
 
 _benchmark_mgr = _BenchmarkProcessManager()
 
-
-# ---------------------------------------------------------------- Core API Endpoints
 
 @app.get("/", summary="Root Index")
 def root_index(request: Request):
@@ -632,8 +627,6 @@ def search_clinical_query(req: ClinicalQueryRequest):
     )
 
 
-# ---------------------------------------------------------------- Benchmark 500 Execution Endpoints
-
 @app.post("/api/benchmark/run", response_model=BenchmarkStatusResponse, summary="Execute Isolated Benchmark 500")
 def run_benchmark_500(req: Optional[BenchmarkRunRequest] = None):
     """Launches ONLY the standalone Benchmark 500 script in an isolated process group."""
@@ -652,8 +645,6 @@ def stop_benchmark_500():
     """Terminates only the isolated Benchmark 500 process without affecting the main web application."""
     return BenchmarkStatusResponse(**_benchmark_mgr.stop())
 
-
-# ---------------------------------------------------------------- Experiment / Benchmark 500 Data Endpoints
 
 def _load_json(path: str) -> Optional[Dict[str, Any]]:
     try:
@@ -1001,8 +992,6 @@ def get_experiment_figure(filename: str):
         raise HTTPException(status_code=404, detail=f"Figure '{filename}' not found.")
     return FileResponse(full_path, media_type="image/png", filename=filename)
 
-
-# ---------------------------------------------------------------- Open-Access Full-Text PDF Endpoints
 
 class HighlightRequest(BaseModel):
     sentences: List[str] = []

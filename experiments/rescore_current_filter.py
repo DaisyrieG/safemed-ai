@@ -23,7 +23,7 @@ import numpy as np
 import torch
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-if not os.path.isdir(os.path.join(ROOT, "backend")):      # script lives in experiments/, not the repo root
+if not os.path.isdir(os.path.join(ROOT, "backend")):
     ROOT = os.path.dirname(ROOT)
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 
@@ -170,7 +170,7 @@ def main(argv=None):
 
         keep = [j for j in range(len(ids)) if p[j] <= tau]
         reinstated_ids: List[str] = []
-        if len(keep) < MIN_DOCS:                              # Safety Fallback Guard
+        if len(keep) < MIN_DOCS:
             blocked = sorted([j for j in range(len(ids)) if j not in keep], key=lambda j: p[j])
             need = MIN_DOCS - len(keep)
             reinstated_idx = blocked[:need]

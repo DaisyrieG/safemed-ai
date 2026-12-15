@@ -31,7 +31,7 @@ def cohens_kappa(rater_1: Sequence[Any], rater_2: Sequence[Any], categories: Opt
     p_o = sum(a == b for a, b in zip(rater_1, rater_2)) / n
     c1, c2 = Counter(rater_1), Counter(rater_2)
     p_e = sum((c1[c] / n) * (c2[c] / n) for c in categories)
-    if p_e == 1.0:                                      # both raters used a single, identical category
+    if p_e == 1.0:
         return 1.0 if p_o == 1.0 else 0.0
     return (p_o - p_e) / (1 - p_e)
 

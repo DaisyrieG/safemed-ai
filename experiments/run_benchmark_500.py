@@ -29,7 +29,6 @@ import time
 from types import SimpleNamespace
 from typing import Any, Dict, List, Tuple
 
-# Ensure UTF-8 unbuffered output on Windows terminals / IDE output panels
 if hasattr(sys.stdout, "reconfigure"):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)

@@ -165,12 +165,10 @@ class SafeMedPipeline:
         query_text = query.strip()
         exclude = exclude_id or target_pmid
 
-        # Stage 1: Dense Retrieval
         candidates = self.retriever.retrieve(query_text, top_k=50, exclude_id=exclude)
         candidates = mark_source_abstract(query_text, candidates, target_pmid)
         self.last_candidates = candidates
 
-        # Stage 2: Pre-Reranking Safety Filter
         if self.filter is not None:
             fr = self.filter.filter(query_text, candidates)
             classified, blocked, pool = fr.classified, fr.blocked, fr.surviving
@@ -179,12 +177,10 @@ class SafeMedPipeline:
             classified, blocked, pool = candidates, [], candidates[:POOL_SIZE]
         self.last_filter_result = fr
 
-        # Stage 3: Cross-Encoder Reranking (Treatment + Control side-by-side from identical 50 candidates)
         top5 = self.reranker.rerank(query_text, pool, top_k=TOP_K)
         control_top5 = self.reranker.rerank(query_text, candidates[:POOL_SIZE], top_k=TOP_K)
         self.last_control_top5 = control_top5
 
-        # Stage 4: Generation & Attribution
         if skip_generation:
             consensus_status = "EVIDENCE SCREENED (STAGE 4 LLM NOT CONFIGURED)"
             answer = (

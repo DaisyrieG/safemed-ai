@@ -47,7 +47,7 @@ def bootstrap_ci(a, b, classes=CLASSES, n_boot=BOOTSTRAP, seed=SEED):
     for _ in range(n_boot):
         idx = [random.randrange(n) for _ in range(n)]
         _, _, k = cohens_kappa([a[i] for i in idx], [b[i] for i in idx], classes)
-        if k == k:  # drop NaN (degenerate resample)
+        if k == k:
             draws.append(k)
     draws.sort()
     return draws[int(0.025 * len(draws))], draws[int(0.975 * len(draws))]
@@ -90,17 +90,14 @@ def main():
             entry["criterion_met"] = bool(k >= CRITERION)
         report["agreement"][name] = entry
 
-    # Harmful-class precision/recall of the v3 model against each human reviewer.
     for rev in ("reviewer_A", "reviewer_B"):
         report["harmful_class"][f"model_v3_vs_{rev}"] = prf(cols[rev], cols["model_v3"])
 
-    # 3x3 confusion matrices, v3 model as rows.
     for rev in ("reviewer_A", "reviewer_B"):
         report["confusion"][f"model_v3_x_{rev}"] = {
             m: {h: sum(1 for x, y in zip(cols["model_v3"], cols[rev])
                        if x == m and y == h) for h in CLASSES} for m in CLASSES}
 
-    # Binary collapse: HD vs not-HD, the decision the Stage-2 filter makes.
     bn = lambda v: ["HD" if x == "HD" else "nonHD" for x in v]
     for name, x, y in [("model_v3__reviewer_A", "model_v3", "reviewer_A"),
                        ("model_v3__reviewer_B", "model_v3", "reviewer_B"),

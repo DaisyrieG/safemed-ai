@@ -13,7 +13,6 @@ RAW_CANDIDATES = [
     os.path.join(ROOT, "backend", "data", "raw", "ori_pqaa.json"),
     os.path.join(ROOT, "third_party", "pubmedqa", "data", "ori_pqaa.json"),
 ]
-# The pooled corpus, FAISS index and query splits are shared with the backend (not in Git; built locally).
 _SHARED = os.path.join(ROOT, "backend", "data", "processed")
 _LOCAL = os.path.join(EXPERIMENTS_DIR, "data", "processed")
 PROCESSED = _LOCAL if os.path.exists(os.path.join(_LOCAL, "pqaa_corpus.json")) else _SHARED

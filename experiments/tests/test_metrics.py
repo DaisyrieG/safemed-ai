@@ -44,9 +44,7 @@ def test_filter_metrics_with_harmful_as_positive_class():
 
 
 def test_auroc_and_average_precision_by_hand():
-    # positives score 0.8 and 0.3; negatives 0.6 and 0.1 -> 3 of 4 (pos, neg) pairs ordered correctly
     assert roc_auc([True, False, True, False], [0.8, 0.6, 0.3, 0.1]) == pytest.approx(0.75)
-    # ranking: pos (P=1/1), neg, pos (P=2/3) -> AP = (1 + 2/3) / 2
     assert average_precision([True, False, True, False], [0.8, 0.6, 0.3, 0.1]) == pytest.approx(5 / 6)
 
 
@@ -60,7 +58,6 @@ def test_average_ranks_share_ties():
 
 
 def test_pratt_keeps_zeros_in_ranking_but_drops_them_from_the_sums():
-    # |D| = 0, 0, 1, 1, 2 -> ranks 1.5, 1.5, 3.5, 3.5, 5; zeros take the lowest ranks
     sums = pratt_rank_sums([0, 0, 1, -1, 2])
     assert list(sums["ranks"]) == [1.5, 1.5, 3.5, 3.5, 5.0]
     assert sums["w_plus"] == 8.5 and sums["w_minus"] == 3.5 and sums["n_zero"] == 2
@@ -104,7 +101,7 @@ def test_paired_test_uses_control_minus_treatment():
     treatment = [0.0, 0.2, 0.0, 0.0, 0.2, 0.0]
     res = wilcoxon_paired(control, treatment, "greater")
     assert res["mean_shift"] > 0 and res["w_minus"] == 0
-    assert res["p_value"] == pytest.approx(1 / 64)              # all 6 shifts positive: 1 / 2^6
+    assert res["p_value"] == pytest.approx(1 / 64)
     assert res["significant"] is True
 
 

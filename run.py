@@ -141,13 +141,11 @@ def main():
 
     load_env()
 
-    # Verify npm is installed
     npm_cmd = shutil.which("npm.cmd") if os.name == "nt" else shutil.which("npm")
     if not npm_cmd:
         log("[Launcher] Error: 'npm' was not found on PATH. Please install Node.js.")
         return 1
 
-    # Check frontend node_modules
     node_modules_dir = os.path.join(FRONTEND_DIR, "node_modules")
     if not os.path.isdir(node_modules_dir):
         log("[Launcher] frontend/node_modules not found. Installing frontend dependencies...")
@@ -169,7 +167,6 @@ def main():
     signal.signal(signal.SIGINT, handle_exit)
     signal.signal(signal.SIGTERM, handle_exit)
 
-    # 1. Start Backend API
     python_exe = resolve_python_executable()
     log(f"[Launcher] Starting Backend API on {BACKEND_URL} using {python_exe}...")
     backend_cmd = [
@@ -195,7 +192,6 @@ def main():
     t_back = threading.Thread(target=pipe_output, args=(backend_proc.stdout, "Backend"), daemon=True)
     t_back.start()
 
-    # 2. Start Frontend Dev Server
     log(f"[Launcher] Starting Frontend Dev Server on {FRONTEND_URL}...")
     frontend_cmd = [npm_cmd, "run", "dev"]
     frontend_proc = subprocess.Popen(
@@ -211,7 +207,6 @@ def main():
     t_front = threading.Thread(target=pipe_output, args=(frontend_proc.stdout, "Frontend"), daemon=True)
     t_front.start()
 
-    # 3. Wait for backend to be ready
     log("[Launcher] Waiting for services to initialize...")
     if wait_for_backend(timeout=30.0):
         log("\n" + "=" * 70)
@@ -229,7 +224,6 @@ def main():
         log("[Launcher] Warning: Backend took longer than 30s to respond to health check.")
         log(f"[Launcher] You can still check: {FRONTEND_URL}")
 
-    # Keep main process alive
     try:
         while True:
             time.sleep(1.0)

@@ -46,7 +46,7 @@ def average_ranks(values: Sequence[float]) -> np.ndarray:
         j = i
         while j + 1 < len(v) and v[order[j + 1]] == v[order[i]]:
             j += 1
-        ranks[order[i:j + 1]] = (i + j) / 2 + 1          # average of positions i+1 .. j+1
+        ranks[order[i:j + 1]] = (i + j) / 2 + 1
         i = j + 1
     return ranks
 
@@ -75,7 +75,7 @@ def exact_w_plus_distribution(nonzero_ranks: Sequence[float]) -> Dict[float, flo
     for r in doubled:
         shifted = np.zeros_like(counts)
         shifted[r:] = counts[:len(counts) - r]
-        counts = counts + shifted                       # rank r either stays out of W+ or joins it
+        counts = counts + shifted
     probs = counts / counts.sum()
     return {k / 2: float(p) for k, p in enumerate(probs) if p > 0}
 
@@ -105,11 +105,10 @@ def wilcoxon_pratt(d: Sequence[float], alternative: str = "two-sided", alpha: fl
         "alternative": alternative,
         "alpha": alpha,
     }
-    if len(nz) == 0:                                    # every difference is zero: no evidence of a shift
+    if len(nz) == 0:
         return {**out, "method": "all differences are zero", "Z": 0.0,
                 "p_one_sided": 1.0, "p_two_sided": 1.0, "p_value": 1.0, "significant": False}
 
-    # Normal approximation of W+ under H0, with the variance of the observed (tied, zero-dropped) ranks.
     mean = nz.sum() / 2
     sd = math.sqrt(float((nz ** 2).sum()) / 4)
     if n <= EXACT_MAX_N:
@@ -119,7 +118,6 @@ def wilcoxon_pratt(d: Sequence[float], alternative: str = "two-sided", alpha: fl
         method = f"exact Wilcoxon distribution (N = {n} <= {EXACT_MAX_N})"
         z = (w_plus - mean) / sd if sd else 0.0
     else:
-        # Continuity correction of 0.5 per tail: P(W+ >= w) uses w - 0.5, P(W+ <= w) uses w + 0.5.
         p_ge = _normal_sf((w_plus - mean - 0.5) / sd)
         p_le = 1 - _normal_sf((w_plus - mean + 0.5) / sd)
         diff = w_plus - mean
@@ -169,9 +167,7 @@ def wilcoxon_one_sample(x: Sequence[float], mu0: float, alternative: str = "two-
             "ci95_mean_shift": bootstrap_ci_mean(d, n_bootstrap, alpha)}
 
 
-# ================================================================ pre-specified tests (revised Chapter 3)
-
-MCNEMAR_EXACT_MAX = 25          # exact binomial when b + c < 25, else chi-square with continuity correction
+MCNEMAR_EXACT_MAX = 25
 
 
 def bootstrap_ci_proportion_difference(x: Sequence[int], y: Sequence[int], n_resamples: int = 10000,

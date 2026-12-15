@@ -86,7 +86,7 @@ def average_precision(is_positive: Sequence[bool], scores: Sequence[float]) -> O
         block_pos = sum(p for _, p in pairs[i:j])
         tp += block_pos
         seen += j - i
-        ap += block_pos / n_pos * (tp / seen)          # recall gained x precision at this threshold
+        ap += block_pos / n_pos * (tp / seen)
         i = j
     return float(ap)
 

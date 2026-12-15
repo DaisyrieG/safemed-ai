@@ -286,8 +286,6 @@ def judge_answer(judge: ClaimJudge, rec: Dict[str, str], cond: Dict[str, Any],
     return check_answer(judge, cond["answer"], reference_evidence(rec, trusted), context)
 
 
-# Approximate OpenAI cost of judging one answer (claim extraction + verification, about 2,900 input and
-# 320 output tokens, measured on the n = 500 run's answers). Other endpoints (Groq, local) are not priced.
 JUDGE_COST_PER_ANSWER = {"gpt-4o": 0.0105, "gpt-4o-mini": 0.0006}
 
 
@@ -431,11 +429,6 @@ def reliability(args, pipe: Optional[SafeMedPipeline], judge: ClaimJudge, blindi
             "filter_stability": filter_stability or "seeds_summary.json not found: train with --seeds 42 43 44"}
 
 
-# Revised Chapter 3 hypotheses, all paired on the query.
-#   (outcome, family, direction the hypothesis states, operational definition)
-# family "mcnemar"  -> binary outcome, McNemar (exact binomial when b + c < 25)
-# family "paired"   -> continuous outcome, Shapiro-Wilk then paired t-test or 10,000-flip permutation
-# Differences are reported as control - treatment, so a positive difference means the filter reduced it.
 TABLE4 = {
     "H1": ("Hallucination Rate", "mcnemar", "greater",
            "answers holding at least one unsupported or contradicted claim; D = control - treatment > 0. "
@@ -469,7 +462,7 @@ def per_query_outcomes(traces: Dict[str, Dict], blinding: Dict, judgments: Dict[
         return sum(d["gold_label"] == cls for d in docs) / (denom or len(docs) or 1)
 
     for qi, (pubid, row) in enumerate(sorted(traces.items())):
-        o1 = row["O1_pre_filter_pool"]                        # the 50 candidates in retriever order
+        o1 = row["O1_pre_filter_pool"]
         post = set(row["O2_post_filter_pool"])
         reinstated = set(row["O2_reinstated"])
         gd = [d for d in o1 if d["gold_label"] == "ground_truth"]
@@ -540,7 +533,6 @@ def hypothesis_tests(rows: List[Dict[str, Any]], args) -> Tuple[Dict[str, Any], 
             return mcnemar_paired(x, y, n_bootstrap=nb)
         return paired_difference_test(x, y, n_bootstrap=nb, n_permutations=nperm)
 
-    # H1, H2a, H2b need a judged answer in both conditions; H3 and H4 are context measures over every query.
     sources = {"H1": ("hallucinated", both), "H2a": ("hd_induced", both), "H2b": ("correct", both),
                "H3": ("hd_at5", rows), "H4": ("hit_at5", rows)}
     hypotheses = {}

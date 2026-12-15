@@ -43,11 +43,11 @@ def test_control_passes_the_first_30_candidates_in_retriever_order():
 
 def test_treatment_passes_the_first_30_surviving_candidates_in_retriever_order():
     cands = _candidates()
-    blocked_texts = {"document 0", "document 1", "document 2"}      # three of the strongest matches
+    blocked_texts = {"document 0", "document 1", "document 2"}
     result = _filter(blocked_texts).filter("q", cands)
 
     assert len(result.blocked) == 3
-    assert len(result.surviving) == POOL_SIZE                       # still capped at 30
+    assert len(result.surviving) == POOL_SIZE
     assert [d["id"] for d in result.surviving] == [str(i) for i in range(3, 3 + POOL_SIZE)]
     scores = [d["retrieval_score"] for d in result.surviving]
     assert scores == sorted(scores, reverse=True)
@@ -62,12 +62,11 @@ def test_both_conditions_hand_the_reranker_the_same_sized_pool():
 
 def test_fallback_guard_only_fires_below_five_and_tags_what_it_restores():
     cands = _candidates(n=6)
-    result = _filter({f"document {i}" for i in range(4)}).filter("q", cands)   # only 2 survive
-    assert len(result.surviving) == 5                               # guard tops it back up to 5
+    result = _filter({f"document {i}" for i in range(4)}).filter("q", cands)
+    assert len(result.surviving) == 5
     assert len(result.reinstated) == 3
     restored = [d for d in result.surviving if d.get("reinstated")]
     assert len(restored) == 3
-    # the least risky blocked documents are the ones brought back
     assert all(d["harmful_probability"] >= 0.5 for d in restored)
 
 

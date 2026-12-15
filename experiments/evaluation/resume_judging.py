@@ -38,7 +38,6 @@ if _ROOT not in sys.path:
 from experiments.evaluation import run_benchmark as rb              # noqa: E402
 from experiments.evaluation.judge import ClaimJudge                 # noqa: E402
 
-# Same two .env files the CLI reads, so the judge finds its key without extra setup.
 try:
     from dotenv import load_dotenv
     load_dotenv(os.path.join(EXPERIMENTS_DIR, ".env"))
